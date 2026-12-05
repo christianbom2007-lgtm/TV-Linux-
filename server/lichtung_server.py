@@ -445,6 +445,38 @@ def back_plan(win, nav, now=None):
     return "browser-or-home" if kino else "browser"
 
 
+def is_kino_window(win):
+    app = (win or {}).get("app_id") or ""
+    return app.startswith("brave-") and app != "brave-browser"
+
+
+def overlay_plan(win, nav, playing, playing_at, last_input, now=None):
+    """Zurück-Knopf über dem Bild (system/lichtung-overlay.py, gezeichnet von sway –
+    geht also auch, wenn Brave die Erweiterung nicht lädt). Reine Logik, testbar.
+    Sichtbar nur im Kinofenster (YouTube & Co. ohne Adressleiste):
+      - im echten Vollbild eines Videos: nie
+      - während ein Video läuft: nur kurz nach einer Eingabe (Taste, Maus, Handy)
+      - sonst (Übersicht, Suche, Pause): immer"""
+    now = now or time.time()
+    if not is_kino_window(win):
+        return False
+    if nav and now - nav.get("t", 0) < 30 and nav.get("fullscreen"):
+        return False
+    if playing and now - (playing_at or 0) < 90:
+        return now - (last_input or 0) < 5
+    return True
+
+
+def ensure_overlay():
+    """Zurück-Knopf über dem Bild starten, falls er nicht läuft (z. B. direkt nach einem
+    Update, ohne dass sway neu gestartet wurde). session-extras.sh startet ihn sonst."""
+    time.sleep(12)
+    script = os.path.join(APP_DIR, "system", "lichtung-overlay.py")
+    if not SWAY.available or not os.path.exists(script) or time.time() - STATE.get("overlayAt", 0) < 10:
+        return
+    SWAY.exec(["sh", "-c", "pgrep -f lichtung-overlay.py >/dev/null || GDK_BACKEND=wayland exec python3 '%s' >/tmp/lichtung-overlay.log 2>&1" % script])
+
+
 def smart_back():
     """Zurück-Taste vom Handy, von sway (XF86Back, Win+Rücktaste, Maus-Seitentaste) oder Konsole.
     Früher hing Zurück in YouTube ganz an der Erweiterung in der Seite. Fing YouTube die
@@ -1195,6 +1227,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ytZoom": g.get("ytZoom", 1.25), "ytCinema": g.get("ytCinema", True),
                                    "ytQuality": g.get("ytQuality", "hd1080"), "normalize": g.get("normalize", True),
                                    "webZoom": g.get("webZoom", 1)})
+        if path == "/api/overlay":
+            # Für den Zurück-Knopf über dem Bild (lichtung-overlay.py): fragt etwa jede Sekunde
+            STATE["overlayAt"] = time.time()
+            win = _focused_window()
+            show = overlay_plan(win, STATE.get("braveNav"), STATE.get("playing"), STATE.get("playingAt"), STATE.get("lastInput"))
+            return self.send_json({"show": show})
         if path == "/api/browser/status":
             return self.send_json({"available": BRAVE.available, "running": bool(BRAVE.running_dirs()), "sway": SWAY.available, "hello": SWAY.hello})
         if path == "/api/recent":
@@ -1605,13 +1643,15 @@ class Handler(BaseHTTPRequestHandler):
             # Brave-Erweiterung meldet: Kann die Seite zurück? Vollbild? Menü offen? Tippt man?
             STATE["braveNav"] = {k: body.get(k) for k in ("canBack", "fullscreen", "popup", "typing", "url", "app")}
             STATE["braveNav"]["t"] = time.time()
-            return self.send_json({"ok": True})
+            # Läuft der Zurück-Knopf über dem Bild? Dann zeigt die Seite keinen zweiten.
+            return self.send_json({"ok": True, "overlay": time.time() - STATE.get("overlayAt", 0) < 10})
 
         if path == "/api/wm":
             SWAY.hello = True
             KEYSTATE["wm"].update({"home", "volume"})
             NIGHT.apply(CONFIG["general"])
             log("sway meldet sich – Tasten kommen jetzt über sway")
+            threading.Thread(target=ensure_overlay, daemon=True).start()
             return self.send_json({"ok": True})
 
         if path == "/api/quick":
@@ -2172,6 +2212,7 @@ def main():
     threading.Thread(target=RADIO.watch, daemon=True).start()
     threading.Thread(target=audio_startup, daemon=True).start()
     threading.Thread(target=media_cache_worker, daemon=True).start()
+    threading.Thread(target=ensure_overlay, daemon=True).start()   # Zurück-Knopf über dem Bild
     EPG.start()
     SWAY.start_watch(lambda: broadcast("home", url=LAUNCHER_URL), lambda: CONFIG["general"].get("outputMode", "last"))
     KDEC.start_call_monitor()

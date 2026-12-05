@@ -71,6 +71,8 @@ echo "Brave:"
 apt-get install -y brave-browser || warn "Brave konnte nicht installiert werden – später erneut: bash install.sh"
 echo "Bluetooth, Musikbox, KDE Connect:"
 try_install bluez bluez-tools libspa-0.2-bluetooth kdeconnect
+# Zurück-Knopf über dem Bild im YouTube-Kinofenster (unabhängig von Brave)
+try_install python3-gi gir1.2-gtk-3.0 gir1.2-gtklayershell-0.1
 # Handy-Tastatur: Sonderzeichen (é, €, Emoji) in jedes Programm tippen
 try_install wtype
 # Internetradio: mpv spielt die Sender im Hintergrund ab
@@ -130,7 +132,7 @@ mkdir -p "$APP"
 rm -rf "$APP/web" "$APP/server" "$APP/system" "$APP/extension" "$APP/brave-extension"
 cp -r "$SRC/web" "$SRC/server" "$SRC/system" "$SRC/brave-extension" "$SRC/defaults" "$APP/"
 cp "$SRC/README.md" "$APP/" 2>/dev/null || true
-chmod +x "$APP/system/"*.sh "$APP/system/lichtung-ctl" "$APP/system/lichtung-open" "$APP/system/lichtung"
+chmod +x "$APP/system/"*.sh "$APP/system/"*.py "$APP/system/lichtung-ctl" "$APP/system/lichtung-open" "$APP/system/lichtung"
 ln -sf "$APP/system/lichtung" /usr/local/bin/lichtung
 # Versionsstand merken (Commit aus git oder aus dem GitHub-Ordnernamen)
 COMMIT=$(git -C "$SRC" rev-parse HEAD 2>/dev/null || basename "$SRC" | grep -oE '[0-9a-f]{7,40}$' || echo "")

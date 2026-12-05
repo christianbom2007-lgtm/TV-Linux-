@@ -169,7 +169,7 @@ Nach dem Lichtung-Bootbildschirm erscheint ein Assistent mit 9 Schritten: **Desi
 | ← ↑ → ↓ / Enter | bewegen / öffnen |
 | Enter **lang**, ☰, **M**, Rechtsklick | Optionen zur Kachel |
 | Esc / Zurück / Rücktaste | zurück |
-| **Zurück-Taste der Fernbedienung**, **Windows + Rücktaste**, Maus-Seitentaste | **überall** eine Seite zurück – auch im YouTube-Kinofenster ohne Adressleiste; auf der ersten Seite → Startseite. Unten links im Kinofenster steht dazu eine Leiste *Zurück · Start* |
+| **Zurück-Taste der Fernbedienung**, **Windows + Rücktaste**, Maus-Seitentaste | **überall** eine Seite zurück – auch im YouTube-Kinofenster ohne Adressleiste; auf der ersten Seite → Startseite. Im Kinofenster steht **oben links ein Knopf *‹ Zurück · ⌂ Startseite*** – gezeichnet von sway über dem Bild, geht also auch, wenn Brave die Erweiterung nicht lädt. Während ein Video läuft, erscheint er nach jeder Taste/Mausbewegung für ein paar Sekunden |
 | **Windows-Taste**, F1, Home | **von überall** zur Startseite – Brave & Programme laufen weiter |
 | Windows + Tab | zwischen Startseite, Brave und Programmen wechseln |
 | Windows + Q · Taste Q | Schnellmenü (Lautstärke, Tonausgang, Abendmodus, Bildschirm aus, Schlaf-Timer) |
@@ -258,6 +258,7 @@ Einschalten → GRUB (Lichtung-Design, versteckt) → Plymouth-Bootanimation
 | `web/scene.js` | lebendige Landschaften + Design-Welt-Hintergründe |
 | `web/ambient.html` | Ambiente (Kamin, Regen, Aquarium …) |
 | `web/remote.html` | Handy-Fernbedienung |
+| `system/lichtung-overlay.py` | Zurück-Knopf über dem Bild im YouTube-Kinofenster (GTK + Layer-Shell) |
 | `brave-extension/` | Brave-Erweiterung (Weiterschauen, Kinomodus, Auto-HD, Zoom, Lautstärke, Zurück-Leiste) |
 | `android-remote/` | Android-App „Lichtung Fernbedienung“ (WebView, wird in GitHub Actions gebaut) |
 | `system/sway.conf` | Ebenen und Tastenkürzel |
@@ -268,7 +269,7 @@ Einschalten → GRUB (Lichtung-Design, versteckt) → Plymouth-Bootanimation
 
 ### Tests
 ```bash
-python3 tests/test_server.py      # 61 Tests: API, Profile, Kacheln, Tasten, Zurück-Logik, Handy-Text, Sicherung, Rekorder …
+python3 tests/test_server.py      # 64 Tests: API, Profile, Kacheln, Tasten, Zurück-Logik, Handy-Text, Sicherung, Rekorder …
 python3 tests/ui_test.py          # 66 Oberflächen-Tests (Playwright + Chrome, Dienst auf :8770)
 python3 tests/ui_test_v2.py       # 35 Tests für Version 2 (Design-Welten, Musikbox, Ambiente …)
 ```

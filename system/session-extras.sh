@@ -17,6 +17,12 @@ if command -v wob >/dev/null; then
   ( while true; do tail -f "$RT/wob.sock" | wob -c /opt/lichtung-tv/system/wob.ini; sleep 2; done ) &
 fi
 
+# ---------- Zurück-Knopf über dem Bild (YouTube-Kinofenster) ----------
+# Gezeichnet von sway selbst – geht auch, wenn Brave die Erweiterung nicht lädt.
+if python3 -c 'import gi; gi.require_version("Gtk","3.0"); gi.require_version("GtkLayerShell","0.1")' 2>/dev/null; then
+  ( while true; do GDK_BACKEND=wayland python3 /opt/lichtung-tv/system/lichtung-overlay.py >/tmp/lichtung-overlay.log 2>&1; sleep 3; done ) &
+fi
+
 # ---------- iPhone-Spiegeln (AirPlay) ----------
 if command -v uxplay >/dev/null; then
   ( while true; do

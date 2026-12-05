@@ -153,7 +153,7 @@
   // (Handy, Fernbedienung, Win+Rücktaste) selbst: Brave-Zurück, Menü/Vollbild schließen
   // oder – auf der ersten Seite – zurück zur Startseite. Das klappt auch, wenn YouTube
   // die Esc-Taste schluckt.
-  let navLast = '', navAt = 0;
+  let navLast = '', navAt = 0, overlay = false;
   function navReport(force) {
     if (document.visibilityState === 'hidden' || !document.hasFocus()) return;
     const st = { canBack: canBack(), fullscreen: !!document.fullscreenElement, popup: popupOpen(), typing: typingNow(),
@@ -161,7 +161,11 @@
     const key = JSON.stringify(st);
     if (!force && key === navLast && Date.now() - navAt < 15000) return;
     navLast = key; navAt = Date.now();
-    send({ type: 'nav', data: st });
+    send({ type: 'nav', data: st }).then((r) => {
+      // Zeigt sway schon den Zurück-Knopf über dem Bild (lichtung-overlay.py)? Dann keinen zweiten.
+      const o = !!(r && r.overlay);
+      if (o !== overlay) { overlay = o; bar.auto(); }
+    });
   }
   setInterval(navReport, 1000);
   addEventListener('focus', () => navReport(true));
@@ -201,16 +205,16 @@
     if (holdT) { clearTimeout(holdT); holdT = null; if (!held) goBack(); e.preventDefault(); e.stopImmediatePropagation(); }
   }, true);
 
-  // Leiste oben links
+  // Leiste unten links
   const bar = (() => {
     const hostEl = document.createElement('lichtung-bar');
     const r = hostEl.attachShadow({ mode: 'closed' });
     r.innerHTML = `<style>
       .b{position:fixed;left:2.4vh;bottom:2.4vh;z-index:2147483647;display:flex;gap:1vh;opacity:0;transform:translateY(140%);transition:opacity .25s,transform .35s cubic-bezier(.2,.8,.2,1);pointer-events:none}
       .b.s{opacity:1;transform:none;pointer-events:auto}
-      button{all:unset;cursor:pointer;display:flex;align-items:center;gap:.9vh;padding:1.2vh 2vh;border-radius:999px;background:rgba(10,12,11,.82);backdrop-filter:blur(14px);border:1px solid rgba(239,233,223,.16);color:#efe9df;font:600 1.8vh system-ui,sans-serif;box-shadow:0 1vh 3vh rgba(0,0,0,.35)}
+      button{all:unset;cursor:pointer;display:flex;align-items:center;gap:.9vh;padding:1.4vh 2.4vh;border-radius:999px;background:rgba(10,12,11,.86);backdrop-filter:blur(14px);border:1px solid rgba(239,233,223,.22);color:#efe9df;font:600 2.2vh system-ui,sans-serif;box-shadow:0 1vh 3vh rgba(0,0,0,.35)}
       button:hover,button:focus-visible{background:rgba(239,233,223,.92);color:#0b0d0c}
-      svg{width:2.2vh;height:2.2vh;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+      svg{width:2.6vh;height:2.6vh;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
       .h{align-self:center;color:rgba(239,233,223,.6);font:1.5vh system-ui,sans-serif;text-shadow:0 1px 4px #000;margin-left:.6vh}
     </style><div class="b">
       <button class="back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>Zurück</button>
@@ -224,17 +228,21 @@
     let t, until = 0;
     // Im Kinofenster gibt es sonst KEINEN Weg zurück → Leiste bleibt dort stehen,
     // außer während ein Video läuft (dann erscheint sie bei Maus/Taste/Pause).
-    const sticky = () => appWindow && !document.fullscreenElement && !(mainVideo() && playing());
+    const sticky = () => appWindow && !document.fullscreenElement && !(mainVideo() && playing()) && !overlay;
     const place = () => {
       if (!hostEl.isConnected) (document.body || document.documentElement).appendChild(hostEl);
       const mini = isYT && !!ytId();
+      const own = !(overlay && appWindow);          // Zurück/Start kommen sonst vom Knopf über dem Bild
+      r.querySelector('.back').style.display = own ? '' : 'none';
+      r.querySelector('.home').style.display = own ? '' : 'none';
       r.querySelector('.mini').style.display = mini ? '' : 'none';
       r.querySelector('.h').style.display = mini ? '' : 'none';
+      return own || mini;
     };
     return {
       show() {
         if (!(isYT || appWindow) || document.fullscreenElement) return;
-        place();
+        if (!place()) { b.classList.remove('s'); return; }
         b.classList.add('s');
         until = Date.now() + 3500;
         clearTimeout(t); t = setTimeout(() => { if (!sticky()) b.classList.remove('s'); }, 3500);

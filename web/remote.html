@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b0d0c">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lichtung">
+<link rel="manifest" href="remote.webmanifest">
+<link rel="apple-touch-icon" href="remote-icon.png">
 <title>Lichtung Fernbedienung</title>
 <style>
   @font-face { font-family: 'Fraunces'; src: url('fonts/fraunces-latin-full-normal.woff2') format('woff2'); font-weight: 100 900; }
@@ -22,8 +27,8 @@
   header .who b { display: block; color: var(--ink); font-family: 'Fraunces', serif; font-weight: 400; font-size: 16px; letter-spacing: 0; text-transform: none; }
   .tab { display: none; padding: 8px 20px 20px; }
   .tab.on { display: block; }
-  nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr); padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); background: rgba(11,13,12,.85); backdrop-filter: blur(14px); border-top: 1px solid var(--line); z-index: 5; }
-  nav.tabs button { padding: 8px 0; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink3); display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); background: rgba(11,13,12,.85); backdrop-filter: blur(14px); border-top: 1px solid var(--line); z-index: 5; }
+  nav.tabs button { padding: 8px 0; font-size: 9px; letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-transform: uppercase; color: var(--ink3); display: flex; flex-direction: column; align-items: center; gap: 5px; }
   nav.tabs button svg { width: 22px; height: 22px; }
   nav.tabs button.on { color: var(--accent); }
   .label { font-size: 11px; letter-spacing: .28em; text-transform: uppercase; color: var(--ink3); margin: 22px 0 10px; display: flex; gap: 10px; align-items: center; }
@@ -94,6 +99,16 @@
   .toast { position: fixed; left: 50%; bottom: 100px; transform: translate(-50%, 30px); opacity: 0; background: #1d2321; border: 1px solid var(--line); padding: 10px 18px; border-radius: 99px; font-size: 13px; transition: .3s; z-index: 30; pointer-events: none; }
   .toast.on { opacity: 1; transform: translate(-50%, 0); }
   .hint { color: var(--ink3); font-size: 12px; line-height: 1.6; margin-top: 10px; }
+  /* Tastatur */
+  .live { font-size: 18px; min-height: 56px; }
+  .live.on { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(200,162,107,.18); }
+  .kgrid { display: grid; gap: 8px; margin-top: 10px; }
+  .kgrid.c4 { grid-template-columns: repeat(4, 1fr); } .kgrid.c5 { grid-template-columns: repeat(5, 1fr); } .kgrid.c3 { grid-template-columns: repeat(3, 1fr); }
+  .kb { padding: 14px 0; border-radius: 12px; background: var(--card); border: 1px solid var(--line); font-size: 13px; color: var(--ink2); text-align: center; }
+  .kb:active, .kb.hold { background: var(--accent); color: #0b0d0c; }
+  .kb.w { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+  .conn { position: fixed; top: calc(8px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 40; padding: 6px 14px; border-radius: 99px; font-size: 12px; background: #3a1f1a; color: #f2c4b8; border: 1px solid rgba(229,154,138,.4); display: none; }
+  .conn.on { display: block; }
 </style>
 </head>
 <body>
@@ -172,6 +187,36 @@
     <p class="hint">Vorher auf dem Fernseher ins Suchfeld gehen. Der Text wird direkt eingesetzt – Umlaute und Sonderzeichen funktionieren.</p>
   </section>
 
+  <!-- 3b Tastatur & mehr Tasten -->
+  <section class="tab" id="t-keys">
+    <div class="label">Tastatur (live)</div>
+    <input class="inp live" id="live" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="send" placeholder="Hier tippen – erscheint sofort am TV">
+    <p class="hint">Jeder Buchstabe geht direkt an den Fernseher (Suchfelder in YouTube, Brave, Lichtung). Löschen am Handy löscht auch am TV. Enter = Bestätigen.</p>
+    <div class="kgrid c5">
+      <button class="kb w" data-key="esc">Esc</button><button class="kb w" data-key="tab">Tab</button><button class="kb" data-key="up">↑</button><button class="kb w" data-key="backspace">⌫</button><button class="kb w" data-key="enter">Enter</button>
+      <button class="kb w" data-key="home_key">Pos1</button><button class="kb" data-key="left">←</button><button class="kb" data-key="down">↓</button><button class="kb" data-key="right">→</button><button class="kb w" data-key="end">Ende</button>
+      <button class="kb w" data-key="selectall">Alles</button><button class="kb w" data-key="copy">Kopie</button><button class="kb w" data-key="paste">Einf.</button><button class="kb w" data-key="delete">Entf</button><button class="kb w" data-key="space">Leer</button>
+    </div>
+    <div class="label">Video</div>
+    <div class="kgrid c5">
+      <button class="kb" data-key="seekback">−10 s</button><button class="kb" data-key="playpause">⏯</button><button class="kb" data-key="seekfwd">+10 s</button>
+      <button class="kb w" data-key="c">Untert.</button><button class="kb w" data-key="f">Voll</button>
+    </div>
+    <div class="label">Browser</div>
+    <div class="kgrid c4">
+      <button class="kb w" data-key="back">◀ Zurück</button><button class="kb w" data-key="forward">Vor ▶</button><button class="kb w" data-key="reload">Neu laden</button><button class="kb w" data-key="address">Adresse</button>
+      <button class="kb w" data-key="newtab">+ Tab</button><button class="kb w" data-key="closetab">Tab zu</button><button class="kb w" data-key="prevtab">◀ Tab</button><button class="kb w" data-key="nexttab">Tab ▶</button>
+      <button class="kb w" data-key="zoomout">Zoom −</button><button class="kb w" data-key="zoomreset">100 %</button><button class="kb w" data-key="zoomin">Zoom +</button><button class="kb w" data-key="switchapp">App ⇄</button>
+      <button class="kb w" data-key="pageup">Seite ↑</button><button class="kb w" data-key="pagedown">Seite ↓</button><button class="kb w" data-key="f11">F11</button><button class="kb w" data-key="menu">Menü</button>
+    </div>
+    <div class="label">Ziffern</div>
+    <div class="kgrid c5">
+      <button class="kb" data-key="n1">1</button><button class="kb" data-key="n2">2</button><button class="kb" data-key="n3">3</button><button class="kb" data-key="n4">4</button><button class="kb" data-key="n5">5</button>
+      <button class="kb" data-key="n6">6</button><button class="kb" data-key="n7">7</button><button class="kb" data-key="n8">8</button><button class="kb" data-key="n9">9</button><button class="kb" data-key="n0">0</button>
+    </div>
+    <p class="hint">Zurück funktioniert jetzt überall – auch im YouTube-Fenster ohne Adressleiste. Auf der ersten Seite führt Zurück zur Lichtung-Startseite. Am TV selbst: Win + Rücktaste.</p>
+  </section>
+
   <!-- 4 Kacheln -->
   <section class="tab" id="t-tiles">
     <div class="label">Profil</div>
@@ -196,6 +241,16 @@
     <div class="label">Dieses Handy</div>
     <div class="row"><input class="inp grow" id="phone-name" placeholder="Name, z. B. Christians S26"><button class="btn" id="phone-save">Speichern</button></div>
     <p class="hint">Damit der Fernseher unter „Verbundene Handys“ weiß, wer wer ist.</p>
+    <div class="label">Android-App</div>
+    <div id="app-in" hidden>
+      <div class="row"><button class="btn" id="app-other">Anderen Fernseher wählen</button></div>
+      <div class="item"><div class="t"><b style="font-size:15px">Lautstärketasten steuern den TV</b></div><button class="toggle" id="app-vol"></button></div>
+      <div class="item"><div class="t"><b style="font-size:15px">Bildschirm anlassen</b><span>solange die App offen ist</span></div><button class="toggle" id="app-awake"></button></div>
+    </div>
+    <div id="app-out">
+      <div class="row"><a class="btn p" id="app-dl" href="/lichtung-fernbedienung.apk" download>App herunterladen (APK)</a></div>
+      <p class="hint" id="app-hint">Bleibt immer verbunden, findet den Fernseher im WLAN von selbst wieder und die Lautstärketasten des Handys steuern den TV. Nach dem Laden: Datei öffnen → „Installieren“ (einmalig „Unbekannte Apps erlauben“ bestätigen). Danach öffnet der QR-Code direkt die App.</p>
+    </div>
     <div class="label">Sicherung</div>
     <div class="row"><a class="btn p" id="backup-dl" href="#">Sicherung herunterladen</a><label class="btn">Wiederherstellen<input type="file" accept=".zip" id="restore-file" hidden></label></div>
     <p class="hint">Kacheln, Profile, Fotos und Einstellungen als ZIP – zum Aufheben oder für einen neu installierten Laptop.</p>
@@ -212,7 +267,8 @@
   <nav class="tabs">
     <button data-tab="t-ctrl" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>Steuern</button>
     <button data-tab="t-pad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M12 3v7"/></svg>Maus</button>
-    <button data-tab="t-text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>Text & Link</button>
+    <button data-tab="t-text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>Link</button>
+    <button data-tab="t-keys"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h1M10 9h1M14 9h1M18 9h1M6 13h1M18 13h1M9 16h6"/></svg>Tastatur</button>
     <button data-tab="t-tiles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><path d="M17 14v6M14 17h6"/></svg>Kacheln</button>
     <button data-tab="t-look"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 18l6-7 4 5 3-3 5 5"/><circle cx="16" cy="7" r="2"/></svg>Aussehen</button>
     <button data-tab="t-sys"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>System</button>
@@ -220,6 +276,7 @@
 
   <div class="sheet" id="sheet"><div class="in" id="sheet-in"></div></div>
   <div class="toast" id="toast"></div>
+  <div class="conn" id="conn">Keine Verbindung zum Fernseher …</div>
 
   <script src="bg.js?nocommon" defer></script>
   <script src="scene.js" defer></script>
@@ -265,9 +322,48 @@
   document.querySelectorAll('[data-key]').forEach((b) => {
     let rep;
     const send = () => { buzz(); api('/api/key', 'POST', { key: b.dataset.key }).catch(() => {}); };
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); send(); if (['up', 'down', 'left', 'right', 'volup', 'voldown', 'backspace'].includes(b.dataset.key)) rep = setTimeout(function r() { send(); rep = setTimeout(r, 120); }, 450); });
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); send(); if (['up', 'down', 'left', 'right', 'volup', 'voldown', 'backspace', 'delete', 'seekback', 'seekfwd', 'pageup', 'pagedown'].includes(b.dataset.key)) rep = setTimeout(function r() { send(); rep = setTimeout(r, 120); }, 450); });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => clearTimeout(rep)));
   });
+
+  /* ---- Live-Tastatur: jede Änderung im Feld wird als Tastendruck/Text gesendet ----
+     Funktioniert auch mit Autokorrektur und Wort-Vorschlägen: verglichen wird alter
+     und neuer Inhalt; was hinten wegfällt → Rücktaste, was dazukommt → Text.
+     Alles läuft über eine Warteschlange, damit die Reihenfolge stimmt. */
+  (function () {
+    const el = $('#live');
+    let prev = '', q = Promise.resolve();
+    const push = (fn) => { q = q.then(fn).catch(() => {}); };
+    const key = (k) => push(() => api('/api/key', 'POST', { key: k }));
+    const text = (t) => push(() => api('/api/text', 'POST', { text: t }));
+    el.addEventListener('focus', () => el.classList.add('on'));
+    el.addEventListener('blur', () => el.classList.remove('on'));
+    el.addEventListener('input', () => {
+      const now = el.value;
+      let i = 0;
+      while (i < prev.length && i < now.length && prev[i] === now[i]) i++;
+      for (let n = prev.length - i; n > 0; n--) key('backspace');
+      if (now.length > i) text(now.slice(i));
+      prev = now;
+    });
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); key('enter'); el.value = ''; prev = ''; buzz(); }
+      else if (e.key === 'Backspace' && !el.value) { key('backspace'); buzz(); }   // leeres Feld: trotzdem am TV löschen
+    });
+  })();
+
+  /* ---- Verbindung prüfen: Hinweis oben, automatisch wieder verbinden ---- */
+  (function () {
+    let fails = 0;
+    async function ping() {
+      if (document.hidden) return;
+      try { const r = await fetch('/api/ping', { headers: { 'X-Remote-Pin': PIN, 'X-Remote-Name': encodeURIComponent(localStorage.getItem('lichtung-phone') || 'Handy') }, cache: 'no-store' }); if (!r.ok) throw 0; fails = 0; }
+      catch (_) { fails++; }
+      $('#conn').classList.toggle('on', fails >= 2);
+    }
+    setInterval(ping, 5000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { ping(); init(); } });
+  })();
 
   /* ---- Touchpad ---- */
   (function () {
@@ -337,6 +433,22 @@
     const f = e.target.files[0]; if (!f || !confirm('Sicherung einspielen? Aktuelle Kacheln und Einstellungen werden ersetzt.')) return;
     try { await api('/api/restore', 'POST', { data: await readB64(f) }); toast('Wiederhergestellt'); load(); } catch (err) { toast(err.message); }
   };
+  /* ---- Android-App: läuft die Seite in der App, gibt es dort eigene Schalter ---- */
+  (function () {
+    const A = window.LichtungApp;
+    $('#app-in').hidden = !A; $('#app-out').hidden = !!A;
+    if (A) {
+      const sw = (el, get, set) => { el.classList.toggle('on', get()); el.onclick = () => { const v = !el.classList.contains('on'); el.classList.toggle('on', v); set(v); }; };
+      sw($('#app-vol'), () => A.volKeys(), (v) => A.setVolKeys(v));
+      sw($('#app-awake'), () => A.awake(), (v) => A.setAwake(v));
+      $('#app-other').onclick = () => A.forget();
+    } else if (!/Android/i.test(navigator.userAgent)) {
+      $('#app-hint').textContent = 'Nur für Android. Am iPhone: in Safari „Teilen → Zum Home-Bildschirm“ – dann startet die Fernbedienung wie eine App.';
+      $('#app-dl').hidden = true;
+    }
+    api('/api/netinfo').then((n) => { if (!A && !n.apk) { $('#app-dl').hidden = true; if (/Android/i.test(navigator.userAgent)) $('#app-hint').textContent = 'Die App kommt mit dem nächsten Update auf den Fernseher. Bis dahin: im Browser-Menü „Zum Startbildschirm hinzufügen“.'; } }).catch(() => {});
+  })();
+
   async function loadSys() {
     const u = await api('/api/update/status').catch(() => null);
     if (!u) return;

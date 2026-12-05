@@ -301,15 +301,19 @@ function restoreFocus(k) {
   if (!k || S.view !== 'home' || S.modals.length) return;
   if (Nav.current && document.contains(Nav.current)) return;   // Fokus ist noch gültig → nichts tun
   let el = null;
-  if (k.id) el = $(`#home [data-id="${k.id}"]`);
+  if (k.id) el = $(`#home [data-id="${CSS.escape(k.id)}"]`);
   else if (k.elId) el = document.getElementById(k.elId);
   else if (k.row) { const r = document.getElementById(k.row); el = r && (r.children[k.idx] || r.lastElementChild); }
-  if (el && el.hasAttribute('data-nav')) Nav.focus(el, { instant: true, noScroll: true });
+  // Ohne Animation in den sichtbaren Bereich holen (sonst Rahmen außerhalb des Bildes)
+  if (el && el.hasAttribute('data-nav')) Nav.focus(el, { instant: true });
 }
 
 function renderHome() {
   // Fokus merken, damit ein Neuaufbau (z. B. Änderung vom Handy) ihn nicht verliert
   const keep = S.view === 'home' ? focusKey(Nav.current) : null;
+  // Scroll-Stand der Reihen merken – der Neuaufbau setzt ihn sonst auf 0, und der
+  // Rahmen stand dann auf einer Kachel außerhalb des Bildes („Rahmen weg“).
+  const scrolls = Object.fromEntries($$('#home .row[id]').map((r) => [r.id, r.scrollLeft]));
   const p = profile();
   $('#btn-profile').innerHTML = '';
   $('#btn-profile').append(h('span', { class: 'dot', style: { background: p.color } }, p.name.charAt(0).toUpperCase()), p.name);
@@ -323,7 +327,7 @@ function renderHome() {
   cwRow.innerHTML = '';
   cw.forEach((c) => {
     const pct = c.duration ? Math.min(100, (c.time / c.duration) * 100) : 0;
-    const el = h('button', { class: 'tile cw', 'data-nav': true, 'data-kind': 'cw' },
+    const el = h('button', { class: 'tile cw', 'data-nav': true, 'data-kind': 'cw', 'data-id': 'cw:' + (c.key || c.url) },
       c.image ? h('div', { class: 'art', style: { backgroundImage: `url("${c.image}")` } }) : h('div', { class: 'art gen', style: { background: 'linear-gradient(135deg,#2b3330,#111514)' } }),
       h('div', { class: 'shade' }),
       h('div', { class: 'num' }, c.site.replace(/^www\./, '').toUpperCase()),
@@ -348,8 +352,34 @@ function renderHome() {
   row.firstElementChild?.setAttribute('data-nav-default', '');
   tick();
   renderWeather();
+  renderHomeQr();
   window.afterRenderHome?.();
+  for (const [id, x] of Object.entries(scrolls)) {
+    const r = document.getElementById(id);
+    if (r) { r.style.scrollBehavior = 'auto'; r.scrollLeft = x; r.style.scrollBehavior = ''; }
+  }
   restoreFocus(keep);
+}
+
+/* Großer QR-Code auf der Startseite: Handy-Kamera drauf → Fernbedienung ist verbunden
+ * (Adresse + Code stecken im QR-Code). Abschaltbar: Einstellungen → Handy & Verbindung. */
+const HQ = { key: '' };
+async function renderHomeQr() {
+  const box = $('#home-qr');
+  if (!box || typeof qrcode !== 'function') return;
+  const on = S.state.general.homeQr !== false;
+  box.hidden = !on; $('#hero').classList.toggle('with-qr', on);
+  if (!on) return;
+  try {
+    const n = await api('/api/netinfo');
+    if (!n.pin || n.ip === '127.0.0.1') { box.hidden = true; $('#hero').classList.remove('with-qr'); return; }   // kein WLAN
+    const url = `http://${n.ip}:${n.port}/remote`;
+    if (HQ.key === url + n.pin && $('#hq-code').firstChild) return;
+    HQ.key = url + n.pin;
+    const qr = qrcode(0, 'M'); qr.addData(url + '#' + n.pin); qr.make();
+    $('#hq-code').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 0, scalable: true });
+    $('#hq-url').textContent = `${n.ip}:${n.port}/remote · Code ${n.pin}`;
+  } catch (_) { box.hidden = true; $('#hero').classList.remove('with-qr'); }
 }
 
 function launching(title) {
@@ -1197,19 +1227,40 @@ addEventListener('keydown', (e) => {
   if (handleKey(name, e)) e.preventDefault();
 }, true);
 
-// Maus: Fokus folgt dem Zeiger; Zeiger verschwindet nach 3 Sekunden Ruhe
-let mouseT;
-addEventListener('mousemove', () => {
+// Maus: Fokus folgt dem Zeiger; Zeiger verschwindet nach 3 Sekunden Ruhe.
+// Fehlerbehebung „springender Rahmen“: Früher reichte ein mouseover – das kommt aber
+// auch, wenn sich der Inhalt UNTER einem ruhenden (unsichtbaren) Zeiger verschiebt,
+// z. B. beim Weiterscrollen einer Reihe per Pfeiltaste. Dann sprang der Rahmen zurück
+// auf die Kachel unter dem Zeiger. Jetzt folgt der Fokus nur einer echten Bewegung.
+let mouseT, lastMoveAt = 0, lastXY = null;
+const KEYNAV = { at: 0 };
+addEventListener('mousemove', (e) => {
+  if (lastXY && Math.abs(e.screenX - lastXY.x) + Math.abs(e.screenY - lastXY.y) < 3) return;   // Zittern der Air-Mouse
+  lastXY = { x: e.screenX, y: e.screenY };
+  lastMoveAt = Date.now();
   document.body.classList.remove('hide-cursor');
   clearTimeout(mouseT);
   mouseT = setTimeout(() => document.body.classList.add('hide-cursor'), 3000);
   S.localIdle = Date.now();
   if (S.saverOn) stopSaver();
+  focusUnderPointer(e.target);
 });
-addEventListener('mouseover', (e) => {
-  const el = e.target.closest('[data-nav]');
+function focusUnderPointer(target) {
+  if (Date.now() - KEYNAV.at < 600) return;            // gerade per Taste bewegt → Taste gewinnt
+  const el = target && target.closest && target.closest('[data-nav]');
   if (el && Nav.scope.contains(el) && el !== Nav.current) Nav.focus(el, { noScroll: true });
+}
+addEventListener('mouseover', (e) => {
+  if (Date.now() - lastMoveAt > 150) return;            // Zeiger ruht → der Inhalt hat sich bewegt, nicht die Maus
+  focusUnderPointer(e.target);
 });
+// Pfeiltasten merken, damit die Maus nicht dazwischenfunkt; Zeiger sofort ausblenden
+addEventListener('keydown', (e) => {
+  if (/^Arrow|^(Up|Down|Left|Right)$/.test(e.key)) {
+    KEYNAV.at = Date.now();
+    document.body.classList.add('hide-cursor');
+  }
+}, true);
 addEventListener('wheel', (e) => {
   const row = e.target.closest('.row');
   if (row && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { row.scrollLeft += e.deltaY; e.preventDefault(); }
@@ -1240,7 +1291,11 @@ L.events(async (ev) => {
     });
   } else if (ev.type === 'update') L.toast('Update verfügbar (' + ev.latest + ') – Einstellungen → System & Updates', 8000);
   else if (ev.type === 'saver') { if (ev.on && S.view !== 'profiles') startSaver(); else if (!ev.on) stopSaver(); }
-  else if (ev.type === 'config' || ev.type === 'continue' || ev.type === 'profile') {
+  else if (ev.type === 'continue') {
+    // Fortschritt kommt beim Schauen alle 10 s. Die Startseite deshalb nicht jedes Mal
+    // neu aufbauen, während jemand bedient (das ließ den Rahmen springen).
+    if (!S.modals.length && (S.view !== 'home' || Date.now() - S.localIdle > 5000)) await refresh();
+  } else if (ev.type === 'config' || ev.type === 'profile') {
     // Änderungen vom Handy sofort übernehmen (aber nicht mitten in einem Dialog)
     if (!S.modals.length) await refresh();
   } else if (ev.type === 'remotekey') {

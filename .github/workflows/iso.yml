@@ -31,6 +31,31 @@ jobs:
       - name: Tests (Hintergrunddienst)
         run: python3 tests/test_server.py
 
+      # Handy-App "Lichtung Fernbedienung" (APK). Liegt danach im Update-Paket, damit
+      # der Fernseher sie selbst anbieten kann (Fernbedienung → System → Android-App),
+      # und hängt am Release. Schlägt nur dieser Schritt fehl, entsteht trotzdem ein Release.
+      - name: Java für die Handy-App
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle für die Handy-App
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Handy-App bauen
+        id: apk
+        continue-on-error: true
+        run: |
+          gradle -p android-remote assembleRelease -Pvc=${{ github.run_number }} --no-daemon
+          APK=$(find android-remote/build/outputs/apk/release -name '*.apk' | head -1)
+          test -n "$APK"
+          mkdir -p build
+          cp "$APK" web/lichtung-fernbedienung.apk
+          cp "$APK" build/lichtung-fernbedienung.apk
+
       - name: Update-Paket bauen
         run: |
           mkdir -p build/pkg
@@ -65,7 +90,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          EXTRA=""
+          [ -f build/lichtung-fernbedienung.apk ] && EXTRA="build/lichtung-fernbedienung.apk"
           gh release create "$TAG" build/lichtung-tv.iso build/lichtung-tv.iso.sha256 \
-            build/lichtung-tv.tar.gz build/lichtung-tv.tar.gz.sha256 \
+            build/lichtung-tv.tar.gz build/lichtung-tv.tar.gz.sha256 $EXTRA \
             --title "Lichtung TV – ISO vom $(TZ=Europe/Berlin date +'%d.%m.%Y %H:%M')" \
             --notes "Fertige Installations-ISO. Mit balenaEtcher auf einen USB-Stick schreiben, Laptop davon starten (F12), Eintrag **Lichtung TV installieren (automatisch)** wählen. Achtung: Die interne Festplatte wird gelöscht (eine Sicherheitsabfrage kommt vorher). Benutzer root und admin, Passwort 123456. Bereits installierte Fernseher holen sich dieses Release nachts automatisch oder über Einstellungen → System & Updates."

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Lichtung TV",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "description": "Verbindet Brave mit Lichtung TV: Weiterschauen, YouTube-Kinomodus, Auto-HD, gleiche Lautstärke, TV-Zoom.",
   "icons": { "48": "icon48.png", "128": "icon128.png" },
   "permissions": ["tabs", "storage"],
@@ -12,7 +12,7 @@
       "matches": ["<all_urls>"],
       "exclude_matches": ["http://127.0.0.1:8770/*"],
       "js": ["content.js"],
-      "run_at": "document_idle"
+      "run_at": "document_start"
     },
     {
       "matches": ["https://www.youtube.com/*", "https://m.youtube.com/*"],

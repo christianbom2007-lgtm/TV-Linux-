@@ -45,6 +45,12 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       case 'activity': return reply(await post('/api/activity', msg.data));
       case 'mini': return reply(await post('/api/mini', msg.data));
       case 'home': return reply(await post('/api/home', {}));
+      case 'nav': return reply(await post('/api/brave/nav', msg.data));
+      case 'win': {
+        // Fenstertyp: "app" = Kinofenster (--app=…) ohne Adressleiste
+        try { const w = await chrome.windows.get(sender.tab.windowId); return reply({ type: w.type }); }
+        catch (_) { return reply({}); }
+      }
       case 'lookup': return reply(await fetch(BASE + '/api/continue/lookup?url=' + encodeURIComponent(msg.url)).then((r) => r.json()).catch(() => ({})));
       default: return reply({});
     }

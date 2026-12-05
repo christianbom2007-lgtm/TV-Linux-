@@ -859,6 +859,110 @@ class TestAudio(unittest.TestCase):
         self.assertEqual(call("POST", "/api/diag/fix", {"action": "quatsch"})[0], 400)
 
 
+class TestBack(unittest.TestCase):
+    """Schlaues Zurück: YouTube-Kinofenster, normaler Brave, Lichtung-Oberfläche."""
+    def test_plan(self):
+        now = 1000.0
+        kino = {"app_id": "brave-www.youtube.com__-Default", "name": "YouTube", "id": 7}
+        tab = {"app_id": "brave-browser", "name": "Brave", "id": 8}
+        fox = {"app_id": "firefox", "name": "Lichtung", "id": 1}
+        nav = lambda **k: dict({"t": now - 1, "canBack": True}, **k)
+        P = srv.back_plan
+        self.assertEqual(P(fox, None, now), "esc")
+        self.assertEqual(P(None, None, now), "esc")
+        self.assertEqual(P(kino, None, now), "browser-or-home")        # Erweiterung stumm → Alt+Links + Prüfung
+        self.assertEqual(P(tab, None, now), "browser")
+        self.assertEqual(P(kino, nav(), now), "browser")
+        self.assertEqual(P(kino, nav(canBack=False), now), "home")      # erste Seite → Startseite
+        self.assertEqual(P(tab, nav(canBack=False), now), "browser")    # normaler Brave nie automatisch weg
+        self.assertEqual(P(kino, nav(fullscreen=True), now), "esc")     # erst Vollbild verlassen
+        self.assertEqual(P(kino, nav(popup=True), now), "esc")          # erst Menü schließen
+        self.assertEqual(P(kino, nav(typing=True), now), "esc")         # Suchfeld verlassen
+        self.assertEqual(P(kino, dict(nav(canBack=False), t=now - 60), now), "browser-or-home")   # alte Meldung zählt nicht
+
+    def test_api(self):
+        ev = Events()
+        taps = []
+        old_tap, old_win = srv.tap, srv._focused_window
+        srv.tap = lambda k, m=(): (taps.append((k, tuple(m))), True)[1]
+        try:
+            srv._focused_window = lambda: {"app_id": "brave-www.youtube.com__-Default", "name": "x", "id": 3}
+            self.assertEqual(call("POST", "/api/brave/nav", {"canBack": True, "url": "https://www.youtube.com/watch?v=a"})[0], 200)
+            st, r = call("POST", "/api/key", {"key": "back"})
+            self.assertEqual(r["did"], "browser")
+            self.assertEqual(taps[-1], ("KEY_LEFT", ("KEY_LEFTALT",)))
+            call("POST", "/api/brave/nav", {"canBack": False})
+            st, r = call("POST", "/api/key", {"key": "back"})
+            self.assertEqual(r["did"], "home")
+            self.assertIn("home", ev.types())
+            srv._focused_window = lambda: {"app_id": "firefox", "name": "L", "id": 1}
+            self.assertEqual(call("POST", "/api/key", {"key": "back"})[1]["did"], "esc")
+            self.assertEqual(taps[-1], ("KEY_ESC", ()))
+            call("POST", "/api/key", {"key": "newtab"})
+            self.assertEqual(taps[-1], ("KEY_T", ("KEY_LEFTCTRL",)))
+            call("POST", "/api/brave/nav", {"url": "https://www.youtube.com/watch?v=a"})
+            call("POST", "/api/key", {"key": "seekfwd"})
+            self.assertEqual(taps[-1], ("KEY_L", ()))
+            call("POST", "/api/key", {"key": "n5"})
+            self.assertEqual(taps[-1], ("KEY_5", ()))
+        finally:
+            srv.tap, srv._focused_window = old_tap, old_win
+            srv.STATE["braveNav"] = None
+
+    def test_text_routing(self):
+        ev = Events()
+        taps, uni = [], []
+        old = (srv.tap, srv._focused_window, srv.UINPUT, srv.SWAY.type_unicode)
+        srv.tap = lambda k, m=(): (taps.append((k, tuple(m))), True)[1]
+        srv.SWAY.type_unicode = lambda t: (uni.append(t), True)[1]
+        srv.UINPUT = object()
+        try:
+            # Lichtung-Oberfläche → direkt ins Feld (wie bisher)
+            srv._focused_window = lambda: {"app_id": "firefox", "name": "L", "id": 1}
+            self.assertEqual(call("POST", "/api/text", {"text": "Tatort"})[1]["via"], "ui")
+            self.assertIn("text", ev.types())
+            # Brave → getippt (früher kam hier nichts an); é/€ über wtype
+            srv._focused_window = lambda: {"app_id": "brave-browser", "name": "B", "id": 2}
+            r = call("POST", "/api/text", {"text": "Aé€b", "enter": True})[1]
+            self.assertEqual(r["via"], "keys")
+            self.assertEqual(r["typed"], 2)
+            self.assertEqual(uni, ["é€"])
+            self.assertEqual(taps[0], ("KEY_A", ("KEY_LEFTSHIFT",)))
+            self.assertEqual(taps[-1], ("KEY_ENTER", ()))
+        finally:
+            srv.tap, srv._focused_window, srv.UINPUT, srv.SWAY.type_unicode = old
+
+    def test_ping_and_netinfo(self):
+        st, r = call("GET", "/api/ping")
+        self.assertEqual(st, 200)
+        self.assertTrue(r["lichtung"])
+        self.assertIn("apk", call("GET", "/api/netinfo")[1])
+        call("POST", "/api/general", {"homeQr": False})
+        self.assertFalse(srv.CONFIG["general"]["homeQr"])
+        call("POST", "/api/general", {"homeQr": True})
+
+    def test_static_remote_assets(self):
+        for f in ("remote.webmanifest", "remote-icon.png"):
+            with urllib.request.urlopen(BASE + "/" + f, timeout=5) as r:
+                self.assertEqual(r.status, 200)
+
+    def test_net_link_fallback(self):
+        sysm = srv.system
+        outs = {"ip": "1.1.1.1 via 192.168.178.1 dev wlp0s20f3 src 192.168.178.37 uid 0",
+                "iw": "Connected to aa:bb\n\tSSID: FRITZ!Box 7590\n\tsignal: -55 dBm"}
+        old_run, old_ex = sysm.run, sysm.os.path.exists
+        sysm.run = lambda cmd, **k: (0, outs.get(cmd[0], ""))
+        sysm.os.path.exists = lambda p: p.endswith("/wireless") or old_ex(p)
+        try:
+            wifi, link = sysm.net_link()
+            self.assertEqual(wifi, {"ssid": "FRITZ!Box 7590", "signal": 90})
+            self.assertEqual(link[0], "wlp0s20f3")
+            outs["ip"] = "1.1.1.1 dev docker0"
+            self.assertEqual(sysm.net_link(), (None, None))       # virtuell → nie anzeigen
+        finally:
+            sysm.run, sysm.os.path.exists = old_run, old_ex
+
+
 if __name__ == "__main__":
     import urllib.parse  # noqa
     unittest.main(verbosity=2)

@@ -703,17 +703,20 @@ body.theme-klar * { text-transform: none !important; letter-spacing: 0 !importan
 body.theme-klar .s-nav h2 { font-size: calc(3.4 * var(--u)); }
 body.theme-klar .vclock .digits { font-family: var(--sans); }
 
-/* Großer QR-Code für die Handy-Fernbedienung (rechts neben dem Kachel-Titel) */
-.hero { position: relative; }
-.home-qr { position: absolute; right: 0; bottom: calc(1.2 * var(--u)); display: flex; align-items: center; gap: calc(2 * var(--u)); padding: calc(1.4 * var(--u)); border-radius: calc(2 * var(--u)); background: rgba(10,12,11,.55); backdrop-filter: blur(12px); border: 1px solid var(--line); }
+/* Großer QR-Code für die Handy-Fernbedienung: rechts neben dem Kachel-Titel, unten bündig.
+   Im normalen Fluss (nicht absolut) – sonst ragte der Kasten über den Titel hinaus nach oben
+   bis an die Schnellknöpfe und stand nicht auf einer Linie mit dem Text. */
+.hero-text { display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; }
+.hero.with-qr { flex-direction: row; align-items: flex-end; gap: calc(4 * var(--u)); }
+.hero.with-qr .hero-text { flex: 1 1 auto; }
+.hero.with-qr h1 { max-width: 100%; }
+.hero.with-qr p { max-width: 100%; }
+.home-qr { flex: none; display: flex; align-items: center; gap: calc(1.8 * var(--u)); padding: calc(1.2 * var(--u)); border-radius: calc(1.8 * var(--u)); background: rgba(10,12,11,.55); backdrop-filter: blur(12px); border: 1px solid var(--line); }
 .home-qr[hidden] { display: none; }
-.home-qr .hq-code { width: calc(16 * var(--u)); height: calc(16 * var(--u)); padding: calc(1 * var(--u)); border-radius: calc(1.2 * var(--u)); background: #f4efe6; flex: none; }
+.home-qr .hq-code { width: calc(13 * var(--u)); height: calc(13 * var(--u)); padding: calc(.8 * var(--u)); border-radius: calc(1 * var(--u)); background: #f4efe6; flex: none; }
 .home-qr .hq-code svg { width: 100%; height: 100%; display: block; }
 .home-qr .hq-code svg rect[fill="#ffffff"], .home-qr .hq-code svg rect[fill="white"] { fill: #f4efe6; }
-.home-qr .hq-text { display: flex; flex-direction: column; gap: calc(.7 * var(--u)); width: calc(25 * var(--u)); }
-.home-qr b { font-family: var(--serif); font-weight: 400; font-size: calc(2.4 * var(--u)); line-height: 1.15; }
-.home-qr span { color: var(--ink-2); font-size: calc(1.4 * var(--u)); line-height: 1.5; }
-.home-qr small { color: var(--ink-3); font-size: calc(1.15 * var(--u)); letter-spacing: .04em; word-break: break-all; }
-/* Platz für den QR-Code: Titel und Text weichen nach links aus */
-.hero.with-qr h1 { max-width: calc(100% - 46 * var(--u)); }
-.hero.with-qr p { max-width: calc(100% - 48 * var(--u)); }
+.home-qr .hq-text { display: flex; flex-direction: column; gap: calc(.6 * var(--u)); width: calc(24 * var(--u)); }
+.home-qr b { font-family: var(--serif); font-weight: 400; font-size: calc(2.2 * var(--u)); line-height: 1.15; }
+.home-qr span { color: var(--ink-2); font-size: calc(1.35 * var(--u)); line-height: 1.5; }
+.home-qr small { color: var(--ink-3); font-size: calc(1.1 * var(--u)); letter-spacing: .04em; word-break: break-all; }

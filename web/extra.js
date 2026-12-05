@@ -401,6 +401,7 @@ window.renderExtraSection = function (sec, { add, head, body, g }) {
         $('#remote-url').textContent = url; $('#remote-pin').textContent = n.pin;
         try { const qr = qrcode(0, 'M'); qr.addData(url + '#' + n.pin); qr.make(); qrBox.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 0, scalable: true }); } catch (_) {}
       });
+      add(field('QR-Code auf der Startseite', toggle(S.state.general.homeQr !== false, (v) => saveGeneral({ homeQr: v })), 'Groß neben den Kacheln – Handy-Kamera drauf, schon ist die Fernbedienung verbunden'));
       const rem = h('div', { class: 'menu-list' });
       add(field('Verbundene Handys', rem));
       api('/api/remotes').then((r) => { if (!r.items.length) rem.append(h('div', { class: 'lead' }, 'Noch keins.')); r.items.forEach((x) => rem.append(infoRow(x.name, `${x.ip} · ${ago(x.ago)}`))); });

@@ -909,6 +909,43 @@ class TestBack(unittest.TestCase):
             srv.tap, srv._focused_window = old_tap, old_win
             srv.STATE["braveNav"] = None
 
+    def test_text_routing(self):
+        ev = Events()
+        taps, uni = [], []
+        old = (srv.tap, srv._focused_window, srv.UINPUT, srv.SWAY.type_unicode)
+        srv.tap = lambda k, m=(): (taps.append((k, tuple(m))), True)[1]
+        srv.SWAY.type_unicode = lambda t: (uni.append(t), True)[1]
+        srv.UINPUT = object()
+        try:
+            # Lichtung-Oberfläche → direkt ins Feld (wie bisher)
+            srv._focused_window = lambda: {"app_id": "firefox", "name": "L", "id": 1}
+            self.assertEqual(call("POST", "/api/text", {"text": "Tatort"})[1]["via"], "ui")
+            self.assertIn("text", ev.types())
+            # Brave → getippt (früher kam hier nichts an); é/€ über wtype
+            srv._focused_window = lambda: {"app_id": "brave-browser", "name": "B", "id": 2}
+            r = call("POST", "/api/text", {"text": "Aé€b", "enter": True})[1]
+            self.assertEqual(r["via"], "keys")
+            self.assertEqual(r["typed"], 2)
+            self.assertEqual(uni, ["é€"])
+            self.assertEqual(taps[0], ("KEY_A", ("KEY_LEFTSHIFT",)))
+            self.assertEqual(taps[-1], ("KEY_ENTER", ()))
+        finally:
+            srv.tap, srv._focused_window, srv.UINPUT, srv.SWAY.type_unicode = old
+
+    def test_ping_and_netinfo(self):
+        st, r = call("GET", "/api/ping")
+        self.assertEqual(st, 200)
+        self.assertTrue(r["lichtung"])
+        self.assertIn("apk", call("GET", "/api/netinfo")[1])
+        call("POST", "/api/general", {"homeQr": False})
+        self.assertFalse(srv.CONFIG["general"]["homeQr"])
+        call("POST", "/api/general", {"homeQr": True})
+
+    def test_static_remote_assets(self):
+        for f in ("remote.webmanifest", "remote-icon.png"):
+            with urllib.request.urlopen(BASE + "/" + f, timeout=5) as r:
+                self.assertEqual(r.status, 200)
+
 
 if __name__ == "__main__":
     import urllib.parse  # noqa

@@ -1,0 +1,38 @@
+plugins {
+    id 'com.android.application' version '8.5.2'
+}
+
+android {
+    namespace 'de.lichtung.remote'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'de.lichtung.remote'
+        minSdk 21
+        targetSdk 34
+        // Wird beim Bauen in GitHub Actions hochgezählt (Update über die alte App drüber)
+        versionCode((project.findProperty('vc') ?: '1') as int)
+        versionName "1." + (project.findProperty('vc') ?: '0')
+    }
+
+    // Fester Schlüssel, damit neue Versionen sich über alte installieren lassen.
+    // Ist in GitHub das Geheimnis REMOTE_KEYSTORE gesetzt, wird stattdessen dieses benutzt.
+    signingConfigs {
+        lichtung {
+            storeFile file(System.getenv('REMOTE_KEYSTORE_FILE') ?: 'lichtung-remote.keystore')
+            storePassword System.getenv('REMOTE_KEYSTORE_PASS') ?: 'lichtung-tv'
+            keyAlias 'lichtung'
+            keyPassword System.getenv('REMOTE_KEYSTORE_PASS') ?: 'lichtung-tv'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.lichtung
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}

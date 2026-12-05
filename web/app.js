@@ -352,12 +352,34 @@ function renderHome() {
   row.firstElementChild?.setAttribute('data-nav-default', '');
   tick();
   renderWeather();
+  renderHomeQr();
   window.afterRenderHome?.();
   for (const [id, x] of Object.entries(scrolls)) {
     const r = document.getElementById(id);
     if (r) { r.style.scrollBehavior = 'auto'; r.scrollLeft = x; r.style.scrollBehavior = ''; }
   }
   restoreFocus(keep);
+}
+
+/* Großer QR-Code auf der Startseite: Handy-Kamera drauf → Fernbedienung ist verbunden
+ * (Adresse + Code stecken im QR-Code). Abschaltbar: Einstellungen → Handy & Verbindung. */
+const HQ = { key: '' };
+async function renderHomeQr() {
+  const box = $('#home-qr');
+  if (!box || typeof qrcode !== 'function') return;
+  const on = S.state.general.homeQr !== false;
+  box.hidden = !on; $('#hero').classList.toggle('with-qr', on);
+  if (!on) return;
+  try {
+    const n = await api('/api/netinfo');
+    if (!n.pin || n.ip === '127.0.0.1') { box.hidden = true; $('#hero').classList.remove('with-qr'); return; }   // kein WLAN
+    const url = `http://${n.ip}:${n.port}/remote`;
+    if (HQ.key === url + n.pin && $('#hq-code').firstChild) return;
+    HQ.key = url + n.pin;
+    const qr = qrcode(0, 'M'); qr.addData(url + '#' + n.pin); qr.make();
+    $('#hq-code').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 0, scalable: true });
+    $('#hq-url').textContent = `${n.ip}:${n.port}/remote · Code ${n.pin}`;
+  } catch (_) { box.hidden = true; $('#hero').classList.remove('with-qr'); }
 }
 
 function launching(title) {

@@ -355,8 +355,9 @@ async def main():
         n = await page.locator("#media-blocks .tile.mk:not(.search)").count()
         check("Mediathek-Reihen mit Sendungen", n >= 8, str(n))
         await page.evaluate("Nav.focus(document.querySelector('#tile-row .tile'))")
-        for _ in range(2):
-            await page.keyboard.press("ArrowDown"); await page.wait_for_timeout(450)
+        # Ein Druck = eine Reihe. (Früher "schluckte" der ruhende Mauszeiger einen Druck:
+        # die Reihe scrollte unter ihn und der Rahmen sprang zurück – der Test brauchte 2.)
+        await page.keyboard.press("ArrowDown"); await page.wait_for_timeout(450)
         k = await page.evaluate("L.Nav.current.className")
         check("Pfeil runter → in die Mediathek-Reihe", "mk" in k, k)
         await page.keyboard.press("ArrowRight"); await page.wait_for_timeout(300)

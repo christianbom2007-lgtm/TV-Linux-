@@ -143,6 +143,18 @@ class Sway:
             walk(tree)
         return out
 
+    def type_unicode(self, text):
+        """Beliebige Zeichen tippen (é, €, Emoji …) über wtype – das spricht direkt mit
+        sway, unabhängig von der Tastaturbelegung. False, wenn wtype fehlt."""
+        if not text or not shutil.which("wtype"):
+            return False
+        rt = runtime_dir()
+        disp = sorted(glob.glob(os.path.join(rt, "wayland-[0-9]")))
+        if not disp:
+            return False
+        env = dict(os.environ, XDG_RUNTIME_DIR=rt, WAYLAND_DISPLAY=os.path.basename(disp[0]))
+        return run(["wtype", "--", text], timeout=8, env=env)[0] == 0
+
     def focus_app(self, pattern):
         """Vorhandenes Fenster nach vorne holen. True, wenn es eins gab."""
         for w in self.windows():

@@ -932,6 +932,35 @@ def type_text(text, enter=False):
         tap("KEY_ENTER")
     return typed
 
+def send_text(text, enter=False):
+    """Text vom Handy an den Fernseher.
+    Lichtung-Oberfläche: direkt ins aktive Feld (Umlaute, alles).
+    Brave/Programme: früher kam dort NICHTS an (nur die Oberfläche hörte zu). Jetzt
+    wird getippt – über die virtuelle Tastatur (deutsche Belegung) und für Zeichen,
+    die es darauf nicht gibt (é, €, Emoji), über wtype."""
+    win = _focused_window()
+    if not win or (win.get("app_id") or "").startswith("firefox") or not UINPUT:
+        broadcast("text", text=text, enter=enter)
+        return {"ok": True, "via": "ui"}
+    typed, missing = 0, ""
+    for ch in text:
+        key = CHAR_KEYS.get(ch)
+        if key:
+            if missing:
+                SWAY.type_unicode(missing)
+                missing = ""
+            if tap(key[0], key[1]):
+                typed += 1
+                time.sleep(0.012)
+        else:
+            missing += ch
+    if missing:
+        SWAY.type_unicode(missing)
+    if enter:
+        tap("KEY_ENTER")
+    return {"ok": True, "via": "keys", "typed": typed}
+
+
 # Tasten, die das Handy senden darf → evdev-Namen
 REMOTE_KEYS = {
     "up": "KEY_UP", "down": "KEY_DOWN", "left": "KEY_LEFT", "right": "KEY_RIGHT",
@@ -970,6 +999,7 @@ MIME = {
     ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8",
     ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
     ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+    ".apk": "application/vnd.android.package-archive", ".webmanifest": "application/manifest+json",
     ".webp": "image/webp", ".woff2": "font/woff2", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8",
 }
 
@@ -1107,6 +1137,11 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/api/events":
             return self.sse()
+        if path == "/api/ping":
+            # Für die Handy-App/-Fernbedienung: "Bist du ein Lichtung-TV?" (ohne Code,
+            # verrät nichts außer dem Namen) – damit findet die App den Fernseher im WLAN.
+            return self.send_json({"lichtung": True, "name": CONFIG["general"].get("tvName") or "Lichtung TV",
+                                   "auth": self.authorized()})
         if not self.authorized():
             return self.send_json({"error": "Code falsch"}, 401)
 
@@ -1145,7 +1180,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/links":
             return self.send_json({"recent": CONFIG["remote"].get("recent", [])})
         if path == "/api/netinfo":
-            return self.send_json({"ip": lan_ip(), "port": PORT, "pin": CONFIG["remote"]["pin"] if self.is_local() else None})
+            return self.send_json({"ip": lan_ip(), "port": PORT, "pin": CONFIG["remote"]["pin"] if self.is_local() else None,
+                                   "apk": os.path.exists(os.path.join(WEB_DIR, "lichtung-fernbedienung.apk"))})
         if path == "/api/geocode":
             q = qs.get("q", [""])[0]
             try:
@@ -1439,7 +1475,7 @@ class Handler(BaseHTTPRequestHandler):
                            "braveScale", "braveProfiles", "ytZoom", "ytCinema", "ytQuality", "normalize", "webZoom",
                            "nightMode", "nightFrom", "nightTo", "nightTemp", "season", "seasonFx", "saverStyle", "tileIcons",
                            "autoOffHours", "autoOffAction", "bigWeather", "showRecent", "quickbar", "searchEngine",
-                           "package", "designAsked", "dimEvening", "outputMode", "webcamBg", "webcams", "showStats", "autoUpdate", "pauseOnHome"}
+                           "package", "designAsked", "dimEvening", "outputMode", "webcamBg", "webcams", "showStats", "autoUpdate", "pauseOnHome", "homeQr"}
                 for k, v in body.items():
                     if k in allowed:
                         CONFIG["general"][k] = v
@@ -1883,9 +1919,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": ok})
 
         if path == "/api/text":
-            # Text geht an die Firefox-Erweiterung, die ihn ins aktive Feld schreibt
-            broadcast("text", text=str(body.get("text", ""))[:500], enter=bool(body.get("enter")))
-            return self.send_json({"ok": True})
+            text, enter = str(body.get("text", ""))[:500], bool(body.get("enter"))
+            STATE["lastInput"] = time.time()
+            return self.send_json(send_text(text, enter))
 
         if path == "/api/system":
             action = body.get("action")

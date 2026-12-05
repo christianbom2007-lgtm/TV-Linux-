@@ -71,6 +71,8 @@ echo "Brave:"
 apt-get install -y brave-browser || warn "Brave konnte nicht installiert werden – später erneut: bash install.sh"
 echo "Bluetooth, Musikbox, KDE Connect:"
 try_install bluez bluez-tools libspa-0.2-bluetooth kdeconnect
+# Handy-Tastatur: Sonderzeichen (é, €, Emoji) in jedes Programm tippen
+try_install wtype
 # Internetradio: mpv spielt die Sender im Hintergrund ab
 try_install mpv
 echo "Programme & App-Store:"

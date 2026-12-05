@@ -2,3 +2,6 @@ build/
 __pycache__/
 *.pyc
 RELEASE
+android-remote/build/
+android-remote/.gradle/
+web/lichtung-fernbedienung.apk

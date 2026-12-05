@@ -122,7 +122,10 @@
    *   Zurück GEDRÜCKT HALTEN bei einem YouTube-Video → Mini-Fenster auf der Startseite.
    * Dazu eine kleine Leiste oben links (erscheint bei Maus/Tasten, verschwindet wieder). */
   const isYT = /(^|\.)youtube\.com$/.test(location.hostname);
-  const appWindow = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
+  // Kinofenster (Brave mit --app=…) erkennt die Erweiterung sicher über den Fenstertyp;
+  // display-mode allein war unzuverlässig (sway schaltet Vollbild → "fullscreen" oder nichts).
+  let appWindow = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
+  send({ type: 'win' }).then((w) => { if (w && (w.type === 'app' || w.type === 'popup')) appWindow = true; navReport(true); bar.auto(); });
   const ytId = () => {
     const u = new URL(location.href);
     return u.searchParams.get('v') || (u.pathname.match(/^\/(?:shorts|live)\/([\w-]{6,})/) || [])[1] || '';
@@ -141,10 +144,30 @@
   };
   const popupOpen = () => [...document.querySelectorAll('tp-yt-iron-dropdown, tp-yt-paper-dialog, dialog[open], [role="dialog"], [role="listbox"]')].some(shown);
 
+  const canBack = () => history.length > 1 && sessionStorage.getItem('lichtungStart') !== location.href;
   function goBack() {
-    if (history.length > 1 && sessionStorage.getItem('lichtungStart') !== location.href) history.back();
+    if (canBack()) history.back();
     else send({ type: 'home' });
   }
+  // Dem Lichtung-Dienst den Zustand melden. Damit entscheidet er bei der Zurück-Taste
+  // (Handy, Fernbedienung, Win+Rücktaste) selbst: Brave-Zurück, Menü/Vollbild schließen
+  // oder – auf der ersten Seite – zurück zur Startseite. Das klappt auch, wenn YouTube
+  // die Esc-Taste schluckt.
+  let navLast = '', navAt = 0;
+  function navReport(force) {
+    if (document.visibilityState === 'hidden' || !document.hasFocus()) return;
+    const st = { canBack: canBack(), fullscreen: !!document.fullscreenElement, popup: popupOpen(), typing: typingNow(),
+                 url: location.href, app: appWindow };
+    const key = JSON.stringify(st);
+    if (!force && key === navLast && Date.now() - navAt < 15000) return;
+    navLast = key; navAt = Date.now();
+    send({ type: 'nav', data: st });
+  }
+  setInterval(navReport, 1000);
+  addEventListener('focus', () => navReport(true));
+  document.addEventListener('fullscreenchange', () => { navReport(true); bar.auto(); });
+  addEventListener('focusin', () => setTimeout(navReport, 50), true);
+  addEventListener('focusout', () => setTimeout(navReport, 50), true);
   function goMini() {
     const id = ytId(), v = mainVideo();
     if (!isYT || !id) { toast('Mini-Fenster geht bei YouTube-Videos'); return; }
@@ -170,7 +193,8 @@
     clearTimeout(holdT);
     holdT = setTimeout(() => { holdT = null; held = true; if (isYT && ytId()) goMini(); }, 650);
   }, true);
-  addEventListener('mouseup', (e) => { if (e.button === 3) { e.preventDefault(); goBack(); } }, true);
+  // Maus-Seitentaste "Zurück" übernimmt sway (lichtung-ctl back); hier nur, falls sway fehlt
+  addEventListener('mouseup', (e) => { if (e.button === 3 && !navAt) { e.preventDefault(); goBack(); } }, true);
   addEventListener('keyup', (e) => {
     const k = e.key;
     if (!(k === 'Escape' || k === 'BrowserBack' || k === 'GoBack' || k === 'Backspace')) return;
@@ -182,7 +206,7 @@
     const hostEl = document.createElement('lichtung-bar');
     const r = hostEl.attachShadow({ mode: 'closed' });
     r.innerHTML = `<style>
-      .b{position:fixed;left:2.4vh;top:2.4vh;z-index:2147483647;display:flex;gap:1vh;opacity:0;transform:translateY(-140%);transition:opacity .25s,transform .35s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+      .b{position:fixed;left:2.4vh;bottom:2.4vh;z-index:2147483647;display:flex;gap:1vh;opacity:0;transform:translateY(140%);transition:opacity .25s,transform .35s cubic-bezier(.2,.8,.2,1);pointer-events:none}
       .b.s{opacity:1;transform:none;pointer-events:auto}
       button{all:unset;cursor:pointer;display:flex;align-items:center;gap:.9vh;padding:1.2vh 2vh;border-radius:999px;background:rgba(10,12,11,.82);backdrop-filter:blur(14px);border:1px solid rgba(239,233,223,.16);color:#efe9df;font:600 1.8vh system-ui,sans-serif;box-shadow:0 1vh 3vh rgba(0,0,0,.35)}
       button:hover,button:focus-visible{background:rgba(239,233,223,.92);color:#0b0d0c}
@@ -192,26 +216,41 @@
       <button class="back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>Zurück</button>
       <button class="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Start</button>
       <button class="mini"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1" fill="currentColor"/></svg>Mini-Fenster</button>
-      <span class="h">Zurück-Taste halten = Mini-Fenster</span></div>`;
+      <span class="h">Zurück halten = Mini-Fenster · Win+Rücktaste = Zurück</span></div>`;
     const b = r.querySelector('.b');
     r.querySelector('.back').onclick = goBack;
     r.querySelector('.home').onclick = () => send({ type: 'home' });
     r.querySelector('.mini').onclick = goMini;
-    let t;
+    let t, until = 0;
+    // Im Kinofenster gibt es sonst KEINEN Weg zurück → Leiste bleibt dort stehen,
+    // außer während ein Video läuft (dann erscheint sie bei Maus/Taste/Pause).
+    const sticky = () => appWindow && !document.fullscreenElement && !(mainVideo() && playing());
+    const place = () => {
+      if (!hostEl.isConnected) (document.body || document.documentElement).appendChild(hostEl);
+      const mini = isYT && !!ytId();
+      r.querySelector('.mini').style.display = mini ? '' : 'none';
+      r.querySelector('.h').style.display = mini ? '' : 'none';
+    };
     return {
       show() {
-        if (!(isYT || appWindow)) return;
-        if (!hostEl.isConnected) (document.body || document.documentElement).appendChild(hostEl);
-        const mini = isYT && !!ytId();
-        r.querySelector('.mini').style.display = mini ? '' : 'none';
-        r.querySelector('.h').style.display = mini ? '' : 'none';
+        if (!(isYT || appWindow) || document.fullscreenElement) return;
+        place();
         b.classList.add('s');
-        clearTimeout(t); t = setTimeout(() => b.classList.remove('s'), 3500);
+        until = Date.now() + 3500;
+        clearTimeout(t); t = setTimeout(() => { if (!sticky()) b.classList.remove('s'); }, 3500);
+      },
+      auto() {
+        if (!(isYT || appWindow)) return;
+        if (sticky()) { place(); b.classList.add('s'); }
+        else if (Date.now() > until || document.fullscreenElement) b.classList.remove('s');
       },
     };
   })();
   let lastMove = 0;
-  addEventListener('mousemove', (e) => { if (e.clientY < innerHeight * 0.25 && Date.now() - lastMove > 400) { lastMove = Date.now(); bar.show(); } }, { passive: true });
+  addEventListener('mousemove', (e) => { if (Date.now() - lastMove > 400) { lastMove = Date.now(); bar.show(); } }, { passive: true });
+  document.addEventListener('pause', () => bar.auto(), true);
+  document.addEventListener('playing', () => setTimeout(() => bar.auto(), 3600), true);
+  setInterval(() => bar.auto(), 2000);
 
   /* ---------- YouTube ---------- */
   function youtube() {

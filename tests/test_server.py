@@ -859,6 +859,57 @@ class TestAudio(unittest.TestCase):
         self.assertEqual(call("POST", "/api/diag/fix", {"action": "quatsch"})[0], 400)
 
 
+class TestBack(unittest.TestCase):
+    """Schlaues Zurück: YouTube-Kinofenster, normaler Brave, Lichtung-Oberfläche."""
+    def test_plan(self):
+        now = 1000.0
+        kino = {"app_id": "brave-www.youtube.com__-Default", "name": "YouTube", "id": 7}
+        tab = {"app_id": "brave-browser", "name": "Brave", "id": 8}
+        fox = {"app_id": "firefox", "name": "Lichtung", "id": 1}
+        nav = lambda **k: dict({"t": now - 1, "canBack": True}, **k)
+        P = srv.back_plan
+        self.assertEqual(P(fox, None, now), "esc")
+        self.assertEqual(P(None, None, now), "esc")
+        self.assertEqual(P(kino, None, now), "browser-or-home")        # Erweiterung stumm → Alt+Links + Prüfung
+        self.assertEqual(P(tab, None, now), "browser")
+        self.assertEqual(P(kino, nav(), now), "browser")
+        self.assertEqual(P(kino, nav(canBack=False), now), "home")      # erste Seite → Startseite
+        self.assertEqual(P(tab, nav(canBack=False), now), "browser")    # normaler Brave nie automatisch weg
+        self.assertEqual(P(kino, nav(fullscreen=True), now), "esc")     # erst Vollbild verlassen
+        self.assertEqual(P(kino, nav(popup=True), now), "esc")          # erst Menü schließen
+        self.assertEqual(P(kino, nav(typing=True), now), "esc")         # Suchfeld verlassen
+        self.assertEqual(P(kino, dict(nav(canBack=False), t=now - 60), now), "browser-or-home")   # alte Meldung zählt nicht
+
+    def test_api(self):
+        ev = Events()
+        taps = []
+        old_tap, old_win = srv.tap, srv._focused_window
+        srv.tap = lambda k, m=(): (taps.append((k, tuple(m))), True)[1]
+        try:
+            srv._focused_window = lambda: {"app_id": "brave-www.youtube.com__-Default", "name": "x", "id": 3}
+            self.assertEqual(call("POST", "/api/brave/nav", {"canBack": True, "url": "https://www.youtube.com/watch?v=a"})[0], 200)
+            st, r = call("POST", "/api/key", {"key": "back"})
+            self.assertEqual(r["did"], "browser")
+            self.assertEqual(taps[-1], ("KEY_LEFT", ("KEY_LEFTALT",)))
+            call("POST", "/api/brave/nav", {"canBack": False})
+            st, r = call("POST", "/api/key", {"key": "back"})
+            self.assertEqual(r["did"], "home")
+            self.assertIn("home", ev.types())
+            srv._focused_window = lambda: {"app_id": "firefox", "name": "L", "id": 1}
+            self.assertEqual(call("POST", "/api/key", {"key": "back"})[1]["did"], "esc")
+            self.assertEqual(taps[-1], ("KEY_ESC", ()))
+            call("POST", "/api/key", {"key": "newtab"})
+            self.assertEqual(taps[-1], ("KEY_T", ("KEY_LEFTCTRL",)))
+            call("POST", "/api/brave/nav", {"url": "https://www.youtube.com/watch?v=a"})
+            call("POST", "/api/key", {"key": "seekfwd"})
+            self.assertEqual(taps[-1], ("KEY_L", ()))
+            call("POST", "/api/key", {"key": "n5"})
+            self.assertEqual(taps[-1], ("KEY_5", ()))
+        finally:
+            srv.tap, srv._focused_window = old_tap, old_win
+            srv.STATE["braveNav"] = None
+
+
 if __name__ == "__main__":
     import urllib.parse  # noqa
     unittest.main(verbosity=2)

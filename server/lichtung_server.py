@@ -177,6 +177,7 @@ STATE = {
     "wakeBy": "",              # welches Gerät zuletzt als Eingabe zählte
     "mini": None,              # Mini-Fenster auf der Startseite (YouTube), sonst None       # Ebene, zu der nach dem Bildschirmschoner zurückgekehrt wird
     "playingAt": 0,
+    "braveNav": None,          # was die Brave-Erweiterung zuletzt über die Seite gemeldet hat (für "Zurück")
 }
 
 
@@ -410,6 +411,68 @@ def go_home():
         # Ton aus Brave anhalten – im Hintergrund, damit die Startseite sofort kommt
         threading.Thread(target=system.pause_browsers, daemon=True).start()
     broadcast("home", url=LAUNCHER_URL)
+
+
+def _focused_window():
+    try:
+        if SWAY.available:
+            return next((w for w in SWAY.windows() if w.get("focused")), None)
+    except Exception:
+        pass
+    return None
+
+
+def back_plan(win, nav, now=None):
+    """Entscheidet, was die Zurück-Taste gerade tun soll (reine Logik, testbar).
+    win = fokussiertes sway-Fenster oder None, nav = letzte Meldung der Erweiterung.
+    Rückgabe: "esc" | "browser" | "home" | "browser-or-home"
+      esc             → normale Esc-Taste (Lichtung-Oberfläche, Programme, Menü/Vollbild schließen)
+      browser         → Alt+Links = eingebautes "Zurück" von Brave (geht IMMER, auch ohne Erweiterung)
+      home            → schon auf der ersten Seite im Kinofenster → Lichtung-Startseite
+      browser-or-home → Erweiterung schweigt: Alt+Links, und wenn sich danach nichts ändert → Startseite"""
+    now = now or time.time()
+    app = (win or {}).get("app_id") or ""
+    if not app.startswith("brave"):
+        return "esc"
+    kino = app != "brave-browser"
+    fresh = nav and now - nav.get("t", 0) < 30
+    if fresh:
+        if nav.get("fullscreen") or nav.get("popup") or nav.get("typing"):
+            return "esc"
+        if kino and nav.get("canBack") is False:
+            return "home"
+        return "browser"
+    return "browser-or-home" if kino else "browser"
+
+
+def smart_back():
+    """Zurück-Taste vom Handy, von sway (XF86Back, Win+Rücktaste, Maus-Seitentaste) oder Konsole.
+    Früher hing Zurück in YouTube ganz an der Erweiterung in der Seite. Fing YouTube die
+    Esc-Taste selbst ab oder war die Erweiterung nicht geladen, passierte NICHTS. Jetzt
+    nutzt Lichtung Braves eigenes Zurück (Alt+Links), das immer funktioniert."""
+    STATE["lastInput"] = time.time()
+    win = _focused_window()
+    plan = back_plan(win, STATE.get("braveNav"))
+    if plan == "home":
+        go_home()
+    elif plan == "esc":
+        if not tap("KEY_ESC"):
+            broadcast("remotekey", key="back")
+    else:
+        before = (win or {}).get("name")
+        nav_t = (STATE.get("braveNav") or {}).get("t", 0)
+        if not tap("KEY_LEFT", ("KEY_LEFTALT",)):
+            broadcast("remotekey", key="back")
+            return plan
+        if plan == "browser-or-home":
+            def check():
+                time.sleep(1.2)
+                after = _focused_window() or {}
+                moved = (STATE.get("braveNav") or {}).get("t", 0) != nav_t
+                if after.get("id") == (win or {}).get("id") and after.get("name") == before and not moved:
+                    go_home()          # Brave konnte nicht weiter zurück → Startseite
+            threading.Thread(target=check, daemon=True).start()
+    return plan
 
 
 # --------------------------------------------------------------------------
@@ -875,6 +938,27 @@ REMOTE_KEYS = {
     "ok": "KEY_ENTER", "back": "KEY_ESC", "space": "KEY_SPACE", "backspace": "KEY_BACKSPACE",
     "tab": "KEY_TAB", "menu": "KEY_COMPOSE", "f": "KEY_F", "pageup": "KEY_PAGEUP",
     "pagedown": "KEY_PAGEDOWN", "playpause": "KEY_PLAYPAUSE", "browserback": "KEY_BACK",
+    "esc": "KEY_ESC", "enter": "KEY_ENTER", "delete": "KEY_DELETE", "home_key": "KEY_HOME", "end": "KEY_END",
+    "f5": "KEY_F5", "f11": "KEY_F11", "m": "KEY_M", "c": "KEY_C", "k": "KEY_K",
+    "next": "KEY_NEXTSONG", "prev": "KEY_PREVIOUSSONG",
+    **{"n%d" % i: "KEY_%d" % i for i in range(10)},
+}
+# Tastenkombinationen fürs Handy (Brave-Tabs, Zoom, Vor/Zurück)
+REMOTE_COMBOS = {
+    "forward": ("KEY_RIGHT", ("KEY_LEFTALT",)),
+    "newtab": ("KEY_T", ("KEY_LEFTCTRL",)),
+    "closetab": ("KEY_W", ("KEY_LEFTCTRL",)),
+    "nexttab": ("KEY_TAB", ("KEY_LEFTCTRL",)),
+    "prevtab": ("KEY_TAB", ("KEY_LEFTCTRL", "KEY_LEFTSHIFT")),
+    "address": ("KEY_L", ("KEY_LEFTCTRL",)),
+    "zoomin": ("KEY_EQUAL", ("KEY_LEFTCTRL",)),
+    "zoomout": ("KEY_MINUS", ("KEY_LEFTCTRL",)),
+    "zoomreset": ("KEY_0", ("KEY_LEFTCTRL",)),
+    "reload": ("KEY_R", ("KEY_LEFTCTRL",)),
+    "selectall": ("KEY_A", ("KEY_LEFTCTRL",)),
+    "copy": ("KEY_C", ("KEY_LEFTCTRL",)),
+    "paste": ("KEY_V", ("KEY_LEFTCTRL",)),
+    "switchapp": ("KEY_TAB", ("KEY_LEFTMETA",)),
 }
 
 
@@ -1461,16 +1545,30 @@ class Handler(BaseHTTPRequestHandler):
             key = body.get("key", "")
             if body.get("src") == "wm":
                 # Tastenkürzel von sway: ab jetzt nicht mehr zusätzlich über evdev auswerten
-                KEYSTATE["wm"].add("home" if key == "home" else "volume")
+                KEYSTATE["wm"].add({"home": "home", "back": "back"}.get(key, "volume"))
                 STATE["lastKey"] = {"name": key, "device": "sway", "t": time.time(), "src": "wm"}
             wake()
             if key == "home":
                 go_home()
+            elif key == "back":
+                return self.send_json({"ok": True, "did": smart_back()})
+            elif key in ("seekback", "seekfwd"):
+                # YouTube: J/L = 10 s; andere Seiten: Pfeiltasten (5 s bei fast allen Playern)
+                yt = "youtube." in ((STATE.get("braveNav") or {}).get("url") or "")
+                tap(("KEY_J" if key == "seekback" else "KEY_L") if yt else ("KEY_LEFT" if key == "seekback" else "KEY_RIGHT"))
+            elif key in REMOTE_COMBOS:
+                tap(*REMOTE_COMBOS[key])
             elif key in ("volup", "voldown", "mute"):
                 return self.send_json(change_volume({"volup": "up", "voldown": "down"}.get(key, "mute")))
             elif key in REMOTE_KEYS:
                 if not tap(REMOTE_KEYS[key]):
                     broadcast("remotekey", key=key)   # Fallback ohne uinput: Seite reagiert selbst
+            return self.send_json({"ok": True})
+
+        if path == "/api/brave/nav":
+            # Brave-Erweiterung meldet: Kann die Seite zurück? Vollbild? Menü offen? Tippt man?
+            STATE["braveNav"] = {k: body.get(k) for k in ("canBack", "fullscreen", "popup", "typing", "url", "app")}
+            STATE["braveNav"]["t"] = time.time()
             return self.send_json({"ok": True})
 
         if path == "/api/wm":
@@ -1837,6 +1935,9 @@ def norm_key(url):
     return (u.hostname or "") + u.path.rstrip("/")
 
 
+CONTINUE_SAVE = {"t": 0}
+
+
 def update_continue(prof, body):
     url = body.get("url", "")
     if not url.startswith("http"):
@@ -1871,7 +1972,12 @@ def update_continue(prof, body):
         "player": body.get("player") or None,   # direkte Videoadresse → im eigenen Player öffnen
     })
     del items[20:]   # maximal 20 Einträge
-    save_config()
+    # Fortschritt kommt alle 10 s. Nicht jedes Mal die ganze Konfiguration auf die
+    # Platte schreiben (schont die SSD/den USB-Stick) – neue Videos sofort, sonst
+    # höchstens jede Minute. Beim Beenden speichert der Dienst ohnehin.
+    if not old or time.time() - CONTINUE_SAVE["t"] > 60:
+        CONTINUE_SAVE["t"] = time.time()
+        save_config()
     broadcast("continue")
     MEDIA_EVENT.set()            # Vorschaubild im Hintergrund lokal speichern
     return {"ok": True}
@@ -2038,6 +2144,15 @@ def main():
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     server.daemon_threads = True
     log("Lichtung TV läuft auf http://%s:%d  (Handy: /remote, Code %s)" % (lan_ip(), PORT, CONFIG["remote"]["pin"]))
+
+    def stop(*_):
+        # Beim Herunterfahren den letzten Weiterschauen-Stand sichern
+        try:
+            save_config()
+        finally:
+            os._exit(0)
+    import signal
+    signal.signal(signal.SIGTERM, stop)
     server.serve_forever()
 
 

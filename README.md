@@ -169,6 +169,7 @@ Nach dem Lichtung-Bootbildschirm erscheint ein Assistent mit 9 Schritten: **Desi
 | ← ↑ → ↓ / Enter | bewegen / öffnen |
 | Enter **lang**, ☰, **M**, Rechtsklick | Optionen zur Kachel |
 | Esc / Zurück / Rücktaste | zurück |
+| **Zurück-Taste der Fernbedienung**, **Windows + Rücktaste**, Maus-Seitentaste | **überall** eine Seite zurück – auch im YouTube-Kinofenster ohne Adressleiste; auf der ersten Seite → Startseite. Unten links im Kinofenster steht dazu eine Leiste *Zurück · Start* |
 | **Windows-Taste**, F1, Home | **von überall** zur Startseite – Brave & Programme laufen weiter |
 | Windows + Tab | zwischen Startseite, Brave und Programmen wechseln |
 | Windows + Q · Taste Q | Schnellmenü (Lautstärke, Tonausgang, Abendmodus, Bildschirm aus, Schlaf-Timer) |
@@ -193,7 +194,7 @@ Nach dem Lichtung-Bootbildschirm erscheint ein Assistent mit 9 Schritten: **Desi
 - **Ton** – Einstellungen → Ton: Klang (Warm, Sprache klar, Mehr Bass …) und „Laptop + Fernseher“ gleichzeitig. Gehen die Laptop-Lautsprecher nicht: **Ton-Assistent** starten – er probiert mehrere Wege, spielt jeweils einen Gong und fragt per Fernbedienung, ob du ihn hörst. Startet nur auf Knopfdruck.
 - **Fehlersuche** – Einstellungen → Fehlersuche: prüft Ton, Internet, Bluetooth, Brave, Updates und System, mit Reparatur-Knöpfen.
 - **Radio** – Kachel „Radio“: Internetradio aus dem freien Verzeichnis radio-browser.info, italienische Musik vorbelegt, Suche, Favoriten (Taste M), Sender wechseln mit Kanal ±. Läuft im Hintergrund weiter, wenn du zur Startseite gehst. Steuern auch am Handy (Tab *Steuern*).
-- **Handy** – Fernbedienung im Browser (mehrere Handys, Musikbox-Steuerung, Sicherung, Update-Upload), **KDE Connect** (Medien, Lautstärke, „Teilen → lichtung“, Pause bei Anruf), Android-/iPhone-Spiegeln, Samsung Smart View (experimentell), Wake-on-LAN.
+- **Handy** – großer **QR-Code auf der Startseite** (Kamera drauf → verbunden). Fernbedienung im Browser mit Steuerkreuz, Maus, **Live-Tastatur** (tippt direkt in YouTube, Brave & Lichtung), Video ±10 s, Browser-Tabs, Zoom, Ziffern, mehrere Handys, Musikbox-Steuerung, Sicherung, Update-Upload. **Android-App „Lichtung Fernbedienung“**: Fernbedienung → System → *App herunterladen* – bleibt verbunden, findet den TV im WLAN wieder, Lautstärketasten des Handys steuern den TV. iPhone: Safari → Teilen → *Zum Home-Bildschirm*. **KDE Connect** (Medien, Lautstärke, „Teilen → lichtung“, Pause bei Anruf), Android-/iPhone-Spiegeln, Samsung Smart View (experimentell), Wake-on-LAN.
 - **Netzwerk-Dienste** (alle aus, bis du sie einschaltest): AdGuard Home (Werbeblocker fürs WLAN), Tailscale, Vaultwarden (Bitwarden, HTTPS über Tailscale), Syncthing, Uptime Kuma, Gitea-Spiegel, **Bau-Station** (GitHub-Actions-Runner für deine Apps).
 - **Energie** – Auto-Aus nach X Stunden ohne Eingabe (Bildschirm aus oder ganz aus), Schlaf-Timer.
 
@@ -257,7 +258,8 @@ Einschalten → GRUB (Lichtung-Design, versteckt) → Plymouth-Bootanimation
 | `web/scene.js` | lebendige Landschaften + Design-Welt-Hintergründe |
 | `web/ambient.html` | Ambiente (Kamin, Regen, Aquarium …) |
 | `web/remote.html` | Handy-Fernbedienung |
-| `brave-extension/` | Brave-Erweiterung (Weiterschauen, Kinomodus, Auto-HD, Zoom, Lautstärke) |
+| `brave-extension/` | Brave-Erweiterung (Weiterschauen, Kinomodus, Auto-HD, Zoom, Lautstärke, Zurück-Leiste) |
+| `android-remote/` | Android-App „Lichtung Fernbedienung“ (WebView, wird in GitHub Actions gebaut) |
 | `system/sway.conf` | Ebenen und Tastenkürzel |
 | `system/lichtung-admin` | Root-Helfer (Update, Boot, Dienste) – per sudo nur dieses Skript |
 | `system/lichtung` | Terminal-Befehl |
@@ -266,7 +268,7 @@ Einschalten → GRUB (Lichtung-Design, versteckt) → Plymouth-Bootanimation
 
 ### Tests
 ```bash
-python3 tests/test_server.py      # 27 Tests: API, Profile, Kacheln, Tasten, Sicherung, Rekorder, Version 2
+python3 tests/test_server.py      # 61 Tests: API, Profile, Kacheln, Tasten, Zurück-Logik, Handy-Text, Sicherung, Rekorder …
 python3 tests/ui_test.py          # 66 Oberflächen-Tests (Playwright + Chrome, Dienst auf :8770)
 python3 tests/ui_test_v2.py       # 35 Tests für Version 2 (Design-Welten, Musikbox, Ambiente …)
 ```

@@ -717,7 +717,14 @@ def sysinfo(extra=None):
     act = [l.split(":") for l in out.splitlines() if l.startswith("yes:")]
     info["wifi"] = {"ssid": act[0][1], "signal": int(act[0][2] or 0)} if act and len(act[0]) >= 3 else None
     rc, out = run(["nmcli", "-t", "-f", "DEVICE,TYPE,STATE", "dev"], timeout=4)
-    info["net"] = [l.split(":") for l in out.splitlines() if ":connected" in l]
+    # Nur echte Anschlüsse: "lo" (intern) und docker0/veth/br-… (virtuell) wurden früher als
+    # "WLAN: lo, docker0" angezeigt
+    info["net"] = [l.split(":") for l in out.splitlines()
+                   if ":connected" in l and not VIRTUAL_IF.match(l.split(":")[0])]
+    if not info["wifi"]:
+        info["wifi"], link = net_link()
+        if link and not info["net"]:
+            info["net"] = [link]
     info["firefox"] = run(["firefox-esr", "--version"], timeout=5)[1].strip()[:60] if shutil.which("firefox-esr") else ""
     info["brave"] = run([brave_bin(), "--version"], timeout=5)[1].strip()[:60] if brave_bin() else ""
     info["kernel"] = os.uname().release
@@ -725,6 +732,29 @@ def sysinfo(extra=None):
     if extra:
         info.update(extra)
     return info
+
+
+VIRTUAL_IF = re.compile(r"^(lo|docker\d*|veth|br-|virbr|tailscale|tun|tap|wg|zt)")
+
+
+def net_link():
+    """Rückfall ohne NetworkManager (z. B. WLAN vom Debian-Installer über ifupdown):
+    Über welchen Anschluss läuft die Standardroute, und ist das WLAN (SSID, Signal)?
+    → (wifi-dict oder None, [gerät, typ, "connected"] oder None)"""
+    rc, out = run(["ip", "-o", "route", "get", "1.1.1.1"], timeout=3)
+    m = re.search(r"\bdev (\S+)", out)
+    dev = m.group(1) if m else ""
+    if not dev or VIRTUAL_IF.match(dev):
+        return None, None
+    if not os.path.exists("/sys/class/net/%s/wireless" % dev):
+        return None, [dev, "LAN-Kabel", "connected"]
+    rc, out = run(["iw", "dev", dev, "link"], timeout=3)
+    ssid = re.search(r"SSID: (.+)", out)
+    sig = re.search(r"signal: (-?\d+)", out)
+    if not ssid:
+        return None, [dev, "wifi", "connected"]
+    dbm = int(sig.group(1)) if sig else -70
+    return {"ssid": ssid.group(1).strip(), "signal": max(0, min(100, 2 * (dbm + 100)))}, [dev, "wifi", "connected"]
 
 
 # ==========================================================================

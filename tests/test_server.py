@@ -946,6 +946,22 @@ class TestBack(unittest.TestCase):
             with urllib.request.urlopen(BASE + "/" + f, timeout=5) as r:
                 self.assertEqual(r.status, 200)
 
+    def test_net_link_fallback(self):
+        sysm = srv.system
+        outs = {"ip": "1.1.1.1 via 192.168.178.1 dev wlp0s20f3 src 192.168.178.37 uid 0",
+                "iw": "Connected to aa:bb\n\tSSID: FRITZ!Box 7590\n\tsignal: -55 dBm"}
+        old_run, old_ex = sysm.run, sysm.os.path.exists
+        sysm.run = lambda cmd, **k: (0, outs.get(cmd[0], ""))
+        sysm.os.path.exists = lambda p: p.endswith("/wireless") or old_ex(p)
+        try:
+            wifi, link = sysm.net_link()
+            self.assertEqual(wifi, {"ssid": "FRITZ!Box 7590", "signal": 90})
+            self.assertEqual(link[0], "wlp0s20f3")
+            outs["ip"] = "1.1.1.1 dev docker0"
+            self.assertEqual(sysm.net_link(), (None, None))       # virtuell → nie anzeigen
+        finally:
+            sysm.run, sysm.os.path.exists = old_run, old_ex
+
 
 if __name__ == "__main__":
     import urllib.parse  # noqa

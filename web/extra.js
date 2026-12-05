@@ -506,7 +506,7 @@ window.renderExtraSection = function (sec, { add, head, body, g }) {
         const lk = i.lastKey;
         [['Gerät', i.model || i.host], ['Prozessor', `${i.cpu} · Last ${i.load}`], ['Temperatur', i.temp != null ? i.temp + ' °C' : '–'],
           ['Arbeitsspeicher', i.mem ? `${i.mem.used} von ${i.mem.total} GB belegt` : '–'], ['Festplatte', i.disk ? `${i.disk.free} von ${i.disk.total} GB frei` : '–'],
-          ['WLAN', i.wifi ? `${i.wifi.ssid} · Signal ${i.wifi.signal} %` : (i.net || []).map((n) => n[0]).join(', ') || 'nicht verbunden'], ['Adresse', i.ip],
+          ['Netzwerk', i.wifi ? `WLAN „${i.wifi.ssid}“ · Signal ${i.wifi.signal} %` : (i.net || []).map((n) => (n[1] === 'ethernet' || n[1] === 'LAN-Kabel' ? 'LAN-Kabel' : n[1] === 'wifi' ? 'WLAN' : n[1]) + ' (' + n[0] + ')').join(', ') || 'nicht verbunden'], ['Adresse', i.ip],
           ['Läuft seit', fmtUp(i.uptime)], ['Lautstärke', `${i.volume.volume} %${i.volume.muted ? ' (stumm)' : ''} · über ${i.volume.backend || 'nichts gefunden!'}`],
           ['Tasten', `${i.sway ? 'sway' : 'kein sway'} · ${i.wmKeys.length ? 'Kürzel aktiv: ' + i.wmKeys.join(', ') : 'evdev'} · Handy-Tasten ${i.uinput ? 'an' : 'aus'}`],
           ['Letzte Taste', lk ? `${lk.name} · ${lk.device || lk.src} · ${ago(lk.ago)}` : 'noch keine – drück mal eine Lautstärketaste'],

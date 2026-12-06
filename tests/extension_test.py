@@ -57,6 +57,13 @@ async def run(overlay):
         await ctx.route("https://www.arte.tv/**", page_html('<body style="margin:0;background:#000"><iframe src="https://embed.example/p" style="width:1000px;height:560px;border:0"></iframe></body>'))
         await ctx.route("https://idle.example/**", page_html("<h1>ohne Video</h1>"))
         await asyncio.sleep(1.5)
+        # Die Erweiterung hat ihre Einstellungen evtl. schon VOR dem Schein-Dienst geholt (z. B. vom
+        # echten Lichtung-Dienst, falls der nebenbei läuft) und merkt sie sich 20 s → frisch holen lassen
+        for sw in ctx.service_workers:
+            try:
+                await sw.evaluate("cfgAt = 0")
+            except Exception:
+                pass
         page = ctx.pages[0] if ctx.pages else await ctx.new_page()
         await page.bring_to_front(); await page.wait_for_timeout(4500)
         tag = "overlay" if overlay else "ohne_overlay"

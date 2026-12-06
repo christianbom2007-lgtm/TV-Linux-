@@ -46,7 +46,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import extras  # noqa: E402  (Mediathek, Programmführer, Links)
 import android  # noqa: E402  (Android spiegeln mit scrcpy)
-import system  # noqa: E402  (sway, Brave, Programme, Bluetooth, KDE Connect, Updates …)
+import system  # noqa: E402
+import cooling  # noqa: E402  (Lüfter leiser)  (sway, Brave, Programme, Bluetooth, KDE Connect, Updates …)
 import radio  # noqa: E402  (Internetradio über radio-browser.info + mpv)
 import audio  # noqa: E402  (Ton: Start-Reparatur, Klang, Laptop + Fernseher, Ton-Assistent)
 import diag  # noqa: E402  (Fehlersuche nach Themen)
@@ -466,6 +467,19 @@ def overlay_plan(win, nav, playing, playing_at, last_input, now=None):
     if video:
         return "compact" if now - (last_input or 0) < 3 else "hidden"
     return "full"
+
+
+def apply_cooling():
+    """Lüfter-Modus einstellen (Root-Helfer). Beim Start und nach jeder Änderung."""
+    mode = CONFIG["general"].get("cooling", cooling.DEFAULT)
+    rc, out = system.admin("cooling", mode, timeout=15)
+    try:
+        res = json.loads(out.strip().splitlines()[-1])
+    except Exception:
+        res = {"ok": False, "error": (out or "").strip()[:200] or "Root-Helfer antwortet nicht"}
+    STATE["coolingResult"] = res
+    log("Lüfter-Modus", mode + ":", "ok" if rc == 0 else res)
+    return res
 
 
 def ensure_overlay():
@@ -1227,7 +1241,15 @@ class Handler(BaseHTTPRequestHandler):
             g = CONFIG["general"]
             return self.send_json({"ytZoom": g.get("ytZoom", 1.25), "ytCinema": g.get("ytCinema", True),
                                    "ytQuality": g.get("ytQuality", "hd1080"), "normalize": g.get("normalize", True),
-                                   "webZoom": g.get("webZoom", 1)})
+                                   "webZoom": g.get("webZoom", 1),
+                                   # Lüfter leiser: YouTube als H.264 (Grafikchip statt Prozessor)
+                                   "ytH264": cooling.MODES.get(g.get("cooling", cooling.DEFAULT), cooling.MODES[cooling.DEFAULT])["h264"]})
+        if path == "/api/cooling":
+            # Lüfter & Wärme: Modus, was er auf diesem Laptop bewirkt, Temperatur, Drehzahl
+            mode = CONFIG["general"].get("cooling", cooling.DEFAULT)
+            st = cooling.status()
+            st.update(mode=mode, summary=cooling.summary(cooling.detect(), mode), last=STATE.get("coolingResult"))
+            return self.send_json(st)
         if path == "/api/overlay":
             # Für den Zurück-Knopf über dem Bild (lichtung-overlay.py): fragt etwa jede Sekunde
             STATE["overlayAt"] = time.time()
@@ -1514,7 +1536,7 @@ class Handler(BaseHTTPRequestHandler):
                            "braveScale", "braveProfiles", "ytZoom", "ytCinema", "ytQuality", "normalize", "webZoom",
                            "nightMode", "nightFrom", "nightTo", "nightTemp", "season", "seasonFx", "saverStyle", "tileIcons",
                            "autoOffHours", "autoOffAction", "bigWeather", "showRecent", "quickbar", "searchEngine",
-                           "package", "designAsked", "dimEvening", "outputMode", "webcamBg", "webcams", "showStats", "autoUpdate", "pauseOnHome", "homeQr"}
+                           "package", "designAsked", "dimEvening", "outputMode", "webcamBg", "webcams", "showStats", "autoUpdate", "pauseOnHome", "homeQr", "cooling"}
                 for k, v in body.items():
                     if k in allowed:
                         CONFIG["general"][k] = v
@@ -1523,6 +1545,8 @@ class Handler(BaseHTTPRequestHandler):
                 NIGHT.apply(CONFIG["general"])
                 if "braveScale" in body:
                     BRAVE.restart()      # neue Größe greift beim nächsten Öffnen
+                if "cooling" in body:
+                    threading.Thread(target=apply_cooling, daemon=True).start()
                 broadcast("config")
                 return self.send_json(CONFIG["general"])
 
@@ -2214,6 +2238,7 @@ def main():
     threading.Thread(target=audio_startup, daemon=True).start()
     threading.Thread(target=media_cache_worker, daemon=True).start()
     threading.Thread(target=ensure_overlay, daemon=True).start()   # Zurück-Knopf über dem Bild
+    threading.Thread(target=apply_cooling, daemon=True).start()    # Lüfter leiser (Standard: leise)
     EPG.start()
     SWAY.start_watch(lambda: broadcast("home", url=LAUNCHER_URL), lambda: CONFIG["general"].get("outputMode", "last"))
     KDEC.start_call_monitor()

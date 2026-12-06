@@ -8,6 +8,7 @@ Prüft:
   - Video in einem eingebetteten Player-Rahmen (iframe, z. B. arte/ZDF) zählt auch
   - Leiste in der Seite: beim Video nur kleine Symbole, ohne Video mit Text
   - läuft der Zurück-Knopf über dem Bild (Overlay), zeigt die Seite keinen zweiten
+  - Lüfter leiser: YouTube bekommt „VP9/AV1 geht nicht“ → schickt H.264 (Grafikchip statt Prozessor)
 Braucht: pip install playwright, Chrome unter /usr/bin/google-chrome (oder CHROME=…)."""
 import asyncio, json, os, sys, tempfile
 
@@ -47,7 +48,7 @@ async def run(overlay):
             req = route.request
             if "/api/activity" in req.url:
                 posts.append(json.loads(req.post_data or "{}"))
-            await route.fulfill(content_type="application/json", body=json.dumps({"ok": True, "overlay": overlay}))
+            await route.fulfill(content_type="application/json", body=json.dumps({"ok": True, "overlay": overlay, "ytH264": not overlay, "ytCinema": True}))
         await ctx.route("http://127.0.0.1:8770/**", svc)
         page_html = lambda body: (lambda r: r.fulfill(content_type="text/html; charset=utf-8", body='<meta charset="utf-8">' + body))
         await ctx.route("https://www.youtube.com/watch**", page_html('<body style="margin:0;background:#111">' + VID + "</body>"))
@@ -83,6 +84,12 @@ async def run(overlay):
             w_idle = await bar_width(page)
             check("Leiste ohne Video: mit Text (deutlich breiter als beim Video)", w_idle > w_video * 1.5, "%d px" % w_idle)
 
+            # Lüfter leiser (ytH264 an): ab dem nächsten Laden lehnt die Seite VP9/AV1 ab, H.264 geht
+            await page.goto("https://www.youtube.com/watch?v=abcdefghijk"); await page.wait_for_timeout(2500)
+            codecs = await page.evaluate("""() => ({ vp9: MediaSource.isTypeSupported('video/webm; codecs="vp9"'),
+                av1: MediaSource.isTypeSupported('video/mp4; codecs="av01.0.05M.08"'),
+                h264: MediaSource.isTypeSupported('video/mp4; codecs="avc1.4d401f"') })""")
+            check("Lüfter leiser: YouTube bekommt H.264 statt VP9/AV1", codecs == {"vp9": False, "av1": False, "h264": True}, json.dumps(codecs))
             posts.clear(); await page.goto("https://www.arte.tv/de/"); await page.wait_for_timeout(7000)
             check("Video im eingebetteten Rahmen (iframe) zählt als 'läuft'", any(x.get("playing") for x in posts), json.dumps(posts))
         else:
@@ -90,6 +97,16 @@ async def run(overlay):
             await page.mouse.move(400, 300); await page.mouse.move(420, 330); await page.wait_for_timeout(700)
             await page.screenshot(path=os.path.join(SHOTS, "ext_%s.png" % tag))
             check("Overlay läuft → kein zweiter Zurück-Knopf in der Seite", await bar_width(page) == 0)
+            # ytH264 aus (Modus „Volle Leistung“): nach dem Neuladen wieder alle Formate
+            await page.evaluate("localStorage.setItem('lichtungH264', '1')")      # war vorher „leise“
+            await page.reload(); await page.wait_for_timeout(1500)
+            before = await page.evaluate("""() => MediaSource.isTypeSupported('video/webm; codecs="vp9"')""")
+            check("Ausgangslage: H.264-Sperre war aktiv", before is False, str(before))
+            # warten, bis die Erweiterung die neue Einstellung („Volle Leistung“) in der Seite gespeichert hat
+            await page.wait_for_function("localStorage.getItem('lichtungH264') === '0'", timeout=15000)
+            await page.reload(); await page.wait_for_timeout(1500)
+            vp9 = await page.evaluate("""() => MediaSource.isTypeSupported('video/webm; codecs="vp9"')""")
+            check("„Volle Leistung“: YouTube darf wieder VP9", vp9 is True, str(vp9))
         await ctx.close()
 
 

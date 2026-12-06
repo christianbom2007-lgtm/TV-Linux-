@@ -992,6 +992,91 @@ class TestBack(unittest.TestCase):
             sysm.run, sysm.os.path.exists = old_run, old_ex
 
 
+class TestCooling(unittest.TestCase):
+    """Lüfter leiser: nachgebautes /sys für verschiedene Laptops (server/cooling.py)."""
+    def sysfs(self, intel=True, amd=False, profile=None, cpus=2):
+        root = tempfile.mkdtemp(prefix="sysfs-")
+        def w(path, val):
+            full = os.path.join(root, path.lstrip("/"))
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            with open(full, "w") as f:
+                f.write(val)
+        for i in range(cpus):
+            c = "/sys/devices/system/cpu/cpu%d/cpufreq/" % i
+            w(c + "cpuinfo_max_freq", "3000000"); w(c + "cpuinfo_min_freq", "400000"); w(c + "scaling_max_freq", "3000000")
+            if intel:
+                w(c + "energy_performance_preference", "balance_performance")
+        if intel:
+            w("/sys/devices/system/cpu/intel_pstate/no_turbo", "0"); w("/sys/devices/system/cpu/intel_pstate/max_perf_pct", "100")
+        if amd:
+            w("/sys/devices/system/cpu/cpufreq/boost", "1")
+        if profile:
+            w("/sys/firmware/acpi/platform_profile", "balanced"); w("/sys/firmware/acpi/platform_profile_choices", profile)
+        w("/sys/class/thermal/thermal_zone0/temp", "61000"); w("/sys/class/thermal/thermal_zone0/type", "x86_pkg_temp")
+        w("/sys/class/hwmon/hwmon3/fan1_input", "3100")
+        return root
+
+    def rd(self, root, path):
+        with open(os.path.join(root, path.lstrip("/"))) as f:
+            return f.read()
+
+    def test_intel_lenovo_quiet(self):
+        import cooling
+        r = self.sysfs(intel=True, profile="low-power quiet balanced performance")
+        res = cooling.apply("leise", r)
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(self.rd(r, "/sys/devices/system/cpu/intel_pstate/no_turbo"), "1")       # Turbo aus
+        self.assertEqual(self.rd(r, "/sys/devices/system/cpu/intel_pstate/max_perf_pct"), "85")
+        self.assertEqual(self.rd(r, "/sys/devices/system/cpu/cpu1/cpufreq/energy_performance_preference"), "balance_power")
+        self.assertEqual(self.rd(r, "/sys/firmware/acpi/platform_profile"), "quiet")             # Lenovo-Kühlmodus
+        cooling.apply("sehrleise", r)
+        self.assertEqual(self.rd(r, "/sys/devices/system/cpu/intel_pstate/max_perf_pct"), "65")
+        self.assertEqual(self.rd(r, "/sys/firmware/acpi/platform_profile"), "low-power")
+        cooling.apply("leistung", r)                                                              # zurück auf normal
+        self.assertEqual(self.rd(r, "/sys/devices/system/cpu/intel_pstate/no_turbo"), "0")
+        self.assertEqual(self.rd(r, "/sys/devices/system/cpu/intel_pstate/max_perf_pct"), "100")
+        self.assertEqual(self.rd(r, "/sys/firmware/acpi/platform_profile"), "balanced")
+
+    def test_amd_without_pstate(self):
+        import cooling
+        r = self.sysfs(intel=False, amd=True)
+        self.assertTrue(cooling.apply("leise", r)["ok"])
+        self.assertEqual(self.rd(r, "/sys/devices/system/cpu/cpufreq/boost"), "0")
+        self.assertEqual(self.rd(r, "/sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq"), "2550000")   # 85 % von 3 GHz
+        cooling.apply("ausgewogen", r)
+        self.assertEqual(self.rd(r, "/sys/devices/system/cpu/cpufreq/boost"), "1")
+        self.assertEqual(self.rd(r, "/sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq"), "3000000")
+
+    def test_nothing_available_and_status(self):
+        import cooling
+        empty = tempfile.mkdtemp()
+        res = cooling.apply("leise", empty)
+        self.assertTrue(res["ok"]); self.assertEqual(res["done"], [])                            # schreibt nichts, stürzt nicht ab
+        self.assertEqual(cooling.apply("quatsch", empty)["mode"], "leise")                       # unbekannt → Standard
+        st = cooling.status(self.sysfs(intel=True))
+        self.assertEqual(st["temp"], 61.0); self.assertEqual(st["fans"], [3100]); self.assertTrue(st["turbo"])
+        self.assertIn("Turbo aus", cooling.summary(cooling.detect(self.sysfs(intel=True)), "leise"))
+
+    def test_api(self):
+        st, c = call("GET", "/api/brave/config")
+        self.assertTrue(c["ytH264"])                                                              # Standard „leise“ → H.264
+        calls = []
+        old = srv.system.admin
+        srv.system.admin = lambda *a, **k: (calls.append(a), (0, '{"ok": true, "done": []}'))[1]
+        try:
+            call("POST", "/api/general", {"cooling": "leistung"})
+            for _ in range(30):
+                if calls: break
+                time.sleep(0.05)
+            self.assertIn(("cooling", "leistung"), calls)                                         # Root-Helfer aufgerufen
+            self.assertFalse(call("GET", "/api/brave/config")[1]["ytH264"])
+            r = call("GET", "/api/cooling")[1]
+            self.assertEqual(r["mode"], "leistung"); self.assertIn("temp", r)
+        finally:
+            srv.system.admin = old
+            srv.CONFIG["general"]["cooling"] = "leise"
+
+
 if __name__ == "__main__":
     import urllib.parse  # noqa
     unittest.main(verbosity=2)

@@ -281,6 +281,11 @@
   function youtube() {
     if (!/(^|\.)youtube\.com$/.test(location.hostname)) return;
     document.documentElement.classList.toggle('lichtung-kino', !!cfg.ytCinema);
+    // Lüfter leiser: youtube-main.js liest das beim nächsten Laden ganz am Anfang (vor dem Player)
+    try {
+      const want = cfg.ytH264 ? '1' : '0';
+      if (localStorage.getItem('lichtungH264') !== want) localStorage.setItem('lichtungH264', want);
+    } catch (_) {}
     // Einstellungen an das Seiten-Skript (youtube-main.js) weitergeben
     window.postMessage({ lichtung: 'yt-config', quality: cfg.ytQuality || 'hd1080', cinema: !!cfg.ytCinema }, location.origin);
   }

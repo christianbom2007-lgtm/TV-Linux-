@@ -196,7 +196,7 @@ Nach dem Lichtung-Bootbildschirm erscheint ein Assistent mit 9 Schritten: **Desi
 - **Radio** – Kachel „Radio“: Internetradio aus dem freien Verzeichnis radio-browser.info, italienische Musik vorbelegt, Suche, Favoriten (Taste M), Sender wechseln mit Kanal ±. Läuft im Hintergrund weiter, wenn du zur Startseite gehst. Steuern auch am Handy (Tab *Steuern*).
 - **Handy** – großer **QR-Code auf der Startseite** (Kamera drauf → verbunden). Fernbedienung im Browser mit Steuerkreuz, Maus, **Live-Tastatur** (tippt direkt in YouTube, Brave & Lichtung), Video ±10 s, Browser-Tabs, Zoom, Ziffern, mehrere Handys, Musikbox-Steuerung, Sicherung, Update-Upload. **Android-App „Lichtung Fernbedienung“**: Fernbedienung → System → *App herunterladen* – bleibt verbunden, findet den TV im WLAN wieder, Lautstärketasten des Handys steuern den TV. iPhone: Safari → Teilen → *Zum Home-Bildschirm*. **KDE Connect** (Medien, Lautstärke, „Teilen → lichtung“, Pause bei Anruf), Android-/iPhone-Spiegeln, Samsung Smart View (experimentell), Wake-on-LAN.
 - **Netzwerk-Dienste** (alle aus, bis du sie einschaltest): AdGuard Home (Werbeblocker fürs WLAN), Tailscale, Vaultwarden (Bitwarden, HTTPS über Tailscale), Syncthing, Uptime Kuma, Gitea-Spiegel, **Bau-Station** (GitHub-Actions-Runner für deine Apps).
-- **Energie** – Auto-Aus nach X Stunden ohne Eingabe (Bildschirm aus oder ganz aus), Schlaf-Timer.
+- **Energie** – **Lüfter** *Sehr leise · Leise (Standard) · Ausgewogen · Volle Leistung*: weniger Wärme statt Lüfter-Basteln – Turbo aus, Prozessor-Höchstleistung begrenzt, Lenovo-Kühlmodus „leise“ (falls vorhanden) und YouTube als H.264 (dekodiert der Grafikchip statt des Prozessors). Zeigt Temperatur und Lüfter-Drehzahl. Dazu Auto-Aus nach X Stunden ohne Eingabe, Schlaf-Timer.
 
 ---
 
@@ -258,6 +258,7 @@ Einschalten → GRUB (Lichtung-Design, versteckt) → Plymouth-Bootanimation
 | `web/scene.js` | lebendige Landschaften + Design-Welt-Hintergründe |
 | `web/ambient.html` | Ambiente (Kamin, Regen, Aquarium …) |
 | `web/remote.html` | Handy-Fernbedienung |
+| `server/cooling.py` | Lüfter leiser: Turbo, Höchstleistung, Lenovo-Kühlmodus (mit Tests auf nachgebautem /sys) |
 | `system/lichtung-overlay.py` | Zurück-Knopf über dem Bild im YouTube-Kinofenster (GTK + Layer-Shell) |
 | `brave-extension/` | Brave-Erweiterung (Weiterschauen, Kinomodus, Auto-HD, Zoom, Lautstärke, Zurück-Leiste) |
 | `android-remote/` | Android-App „Lichtung Fernbedienung“ (WebView, wird in GitHub Actions gebaut) |
@@ -269,7 +270,7 @@ Einschalten → GRUB (Lichtung-Design, versteckt) → Plymouth-Bootanimation
 
 ### Tests
 ```bash
-python3 tests/test_server.py      # 64 Tests: API, Profile, Kacheln, Tasten, Zurück-Logik, Handy-Text, Sicherung, Rekorder …
+python3 tests/test_server.py      # 70 Tests: API, Profile, Kacheln, Tasten, Zurück-Logik, Handy-Text, Sicherung, Rekorder …
 python3 tests/ui_test.py          # 66 Oberflächen-Tests (Playwright + Chrome, Dienst auf :8770)
 python3 tests/ui_test_v2.py       # 35 Tests für Version 2 (Design-Welten, Musikbox, Ambiente …)
 python3 tests/contrast_test.py    # Lesbarkeit: Kontrast von Knöpfen & Texten in allen 19 Designs

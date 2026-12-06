@@ -462,7 +462,25 @@ window.renderExtraSection = function (sec, { add, head, body, g }) {
     }
     /* ---------- Energie ---------- */
     case 'power': {
-      head('Energie', 'Damit der Laptop nicht die ganze Nacht läuft, wenn jemand vergisst auszuschalten.');
+      head('Energie', 'Lüfter leiser und automatisch ausschalten, wenn jemand es vergisst.');
+      // Lüfter: weniger Wärme → Lüfter dreht langsamer (server/cooling.py)
+      const cool = h('div', { class: 'lead', style: { textTransform: 'none', marginTop: 'calc(.8*var(--u))' } }, 'Lade …');
+      add(field('Lüfter', h('div', {},
+        seg([['sehrleise', 'Sehr leise'], ['leise', 'Leise'], ['ausgewogen', 'Ausgewogen'], ['leistung', 'Volle Leistung']], g.cooling || 'leise',
+          async (v) => { await saveGeneral({ cooling: v }); L.toast('Lüfter: ' + { sehrleise: 'Sehr leise', leise: 'Leise', ausgewogen: 'Ausgewogen', leistung: 'Volle Leistung' }[v]); }),
+        cool),
+        'Weniger Wärme = langsamerer Lüfter. „Sehr leise“ kann Menüs etwas träger machen. YouTube-Änderung greift beim nächsten Video.'));
+      const paintCool = async () => {
+        const c = await api('/api/cooling').catch(() => null);
+        if (!c || !cool.isConnected) return;
+        const bits = [];
+        if (c.temp != null) bits.push(`Temperatur ${Math.round(c.temp)} °C`);
+        if (c.fans && c.fans.length) bits.push(`Lüfter ${c.fans.map((f) => f + ' U/min').join(', ')}`);
+        cool.textContent = [(c.summary || []).join(' · '), bits.join(' · ')].filter(Boolean).join('  —  ') || 'Keine Angaben von diesem Laptop';
+        if (c.last && c.last.ok === false) cool.textContent += '  —  Konnte nicht alles einstellen (Update einspielen)';
+      };
+      paintCool();
+      const coolIv = setInterval(() => { if (!cool.isConnected) clearInterval(coolIv); else paintCool(); }, 5000);
       add(field('Auto-Aus', seg([[0, 'Nie'], [2, '2 Std.'], [3, '3 Std.'], [4, '4 Std.'], [6, '6 Std.']], Number(g.autoOffHours || 0), (v) => saveGeneral({ autoOffHours: v })), 'Nach so langer Zeit ohne Tastendruck – nie, während ein Video läuft'));
       add(field('Danach', seg([['screen', 'Bildschirm aus'], ['poweroff', 'Laptop ausschalten']], g.autoOffAction || 'screen', (v) => saveGeneral({ autoOffAction: v })), 'Bildschirm aus = sofort wieder da per Taste oder Handy'));
       add(h('div', { class: 'btns' },

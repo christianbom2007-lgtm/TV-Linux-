@@ -1,10 +1,29 @@
 /* Lichtung TV – läuft direkt in der YouTube-Seite ("MAIN world")
  * - Auto-HD: stellt die gewählte Qualität ein (z. B. 1080p), sobald ein Video lädt
  * - Kinomodus: schaltet die breite "Kino"-Ansicht von YouTube ein
+ * - Lüfter leiser: YouTube als H.264 statt VP9/AV1 (siehe unten)
  * Bekommt die Einstellungen per postMessage von content.js.
  */
 (() => {
   'use strict';
+  // Lüfter leiser: YouTube soll H.264 schicken statt VP9/AV1. H.264 dekodiert der Grafikchip
+  // fast ohne Wärme; VP9/AV1 rechnet auf älteren Laptops der Prozessor → Lüfter dreht hoch.
+  // Dazu sagen wir YouTube einfach, dass VP9/AV1 "nicht geht" (wie die Erweiterung h264ify).
+  // Einstellung: Lichtung → Energie → Lüfter (Leise / Sehr leise). Greift ab dem nächsten Laden.
+  try {
+    if (localStorage.getItem('lichtungH264') === '1') {
+      const blocked = (t) => /vp0?[89]|av0?1/i.test(String(t || ''));
+      for (const MS of [window.MediaSource, window.ManagedMediaSource]) {
+        if (MS && MS.isTypeSupported) {
+          const orig = MS.isTypeSupported.bind(MS);
+          MS.isTypeSupported = (t) => (blocked(t) ? false : orig(t));
+        }
+      }
+      const cpt = HTMLMediaElement.prototype.canPlayType;
+      HTMLMediaElement.prototype.canPlayType = function (t) { return blocked(t) ? '' : cpt.call(this, t); };
+    }
+  } catch (_) {}
+
   let want = { quality: 'hd1080', cinema: true };
   const ORDER = ['tiny', 'small', 'medium', 'large', 'hd720', 'hd1080', 'hd1440', 'hd2160', 'highres'];
 

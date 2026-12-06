@@ -24,6 +24,7 @@
 #    tailscale-login              Anmelde-Link für Tailscale holen
 #    vaultwarden-https            Vaultwarden über Tailscale mit HTTPS erreichbar machen
 #    audio-driver legacy|sof|status  Soundtreiber: älterer HDA-Treiber oder SOF (Neustart nötig)
+#    cooling leistung|ausgewogen|leise|sehrleise  Lüfter leiser: Turbo, Höchstleistung, Lenovo-Kühlmodus
 # ==========================================================================
 set -u
 STATE=/var/lib/lichtung-tv
@@ -77,6 +78,12 @@ grub-menu-status)
   grep -q '^GRUB_TIMEOUT_STYLE=menu' /etc/default/grub 2>/dev/null && echo on || echo off
   ;;
 # --------------------------------------------------------------------------
+cooling)
+  # Lüfter leiser: weniger Wärme (Turbo aus, Leistung begrenzen, Lenovo-Kühlmodus). Sicher –
+  # die Firmware schützt weiter vor Überhitzung. Logik und Tests: server/cooling.py
+  case "${2:-}" in leistung|ausgewogen|leise|sehrleise) ;; *) say "Unbekannter Modus"; exit 2 ;; esac
+  exec python3 /opt/lichtung-tv/server/cooling.py apply "$2"
+  ;;
 audio-driver)
   # Manche Laptops (Intel ab 10. Gen.) spielen über den älteren HDA-Treiber Ton
   # auf den Lautsprechern, wenn der neuere SOF-Treiber nur HDMI kann.

@@ -881,26 +881,30 @@ class TestBack(unittest.TestCase):
         self.assertEqual(P(kino, dict(nav(canBack=False), t=now - 60), now), "browser-or-home")   # alte Meldung zählt nicht
 
     def test_overlay_plan(self):
-        """Zurück-Knopf über dem Bild: nur im Kinofenster, nicht im Vollbild, beim Video nur nach Eingabe."""
+        """Zurück-Knopf über dem Bild: groß in der Übersicht, beim Video nur klein nach Eingabe."""
         now = 1000.0
         kino = {"app_id": "brave-www.youtube.com__-Default"}
         P = srv.overlay_plan
-        self.assertTrue(P(kino, None, False, 0, 0, now))                         # Übersicht → immer
-        self.assertFalse(P({"app_id": "brave-browser"}, None, False, 0, 0, now)) # normaler Brave hat eigenen Knopf
-        self.assertFalse(P({"app_id": "firefox"}, None, False, 0, 0, now))
-        self.assertFalse(P(None, None, False, 0, 0, now))
-        self.assertFalse(P(kino, {"t": now - 1, "fullscreen": True}, False, 0, 0, now))
-        self.assertTrue(P(kino, {"t": now - 60, "fullscreen": True}, False, 0, 0, now))   # alte Meldung zählt nicht
-        self.assertFalse(P(kino, None, True, now - 2, now - 30, now))            # Video läuft, keine Eingabe
-        self.assertTrue(P(kino, None, True, now - 2, now - 1, now))              # Video läuft, gerade gedrückt
-        self.assertTrue(P(kino, None, True, now - 200, now - 300, now))          # "läuft" ist veraltet
+        self.assertEqual(P(kino, None, False, 0, 0, now), "full")                       # Übersicht → groß mit Text
+        self.assertEqual(P({"app_id": "brave-browser"}, None, False, 0, 0, now), "hidden")
+        self.assertEqual(P({"app_id": "firefox"}, None, False, 0, 0, now), "hidden")
+        self.assertEqual(P(None, None, False, 0, 0, now), "hidden")
+        fs = {"t": now - 1, "fullscreen": True}
+        self.assertEqual(P(kino, fs, False, 0, now - 30, now), "hidden")                # Vollbild, keine Eingabe
+        self.assertEqual(P(kino, fs, False, 0, now - 1, now), "compact")                # Vollbild + Taste → klein
+        self.assertEqual(P(kino, {"t": now - 60, "fullscreen": True}, False, 0, 0, now), "full")   # alte Meldung zählt nicht
+        self.assertEqual(P(kino, None, True, now - 2, now - 30, now), "hidden")         # Video läuft, keine Eingabe
+        self.assertEqual(P(kino, None, True, now - 2, now - 1, now), "compact")         # Video läuft, gerade gedrückt
+        self.assertEqual(P(kino, None, True, now - 2, now - 4, now), "hidden")          # nach 3 s wieder weg
+        self.assertEqual(P(kino, None, True, now - 200, now - 300, now), "full")        # "läuft" ist veraltet
 
     def test_overlay_api(self):
         old = srv._focused_window
         try:
             srv._focused_window = lambda: {"app_id": "brave-www.youtube.com__-Default", "name": "x", "id": 3}
             srv.STATE["playing"] = False
-            self.assertTrue(call("GET", "/api/overlay")[1]["show"])
+            r = call("GET", "/api/overlay")[1]
+            self.assertTrue(r["show"]); self.assertEqual(r["mode"], "full")
             self.assertTrue(call("POST", "/api/brave/nav", {"canBack": True})[1]["overlay"])   # Seite blendet eigenen Knopf aus
         finally:
             srv._focused_window = old

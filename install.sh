@@ -72,7 +72,7 @@ apt-get install -y brave-browser || warn "Brave konnte nicht installiert werden 
 echo "Bluetooth, Musikbox, KDE Connect:"
 try_install bluez bluez-tools libspa-0.2-bluetooth kdeconnect
 # Zurück-Knopf über dem Bild im YouTube-Kinofenster (unabhängig von Brave)
-try_install python3-gi gir1.2-gtk-3.0 gir1.2-gtklayershell-0.1
+try_install python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-gtklayershell-0.1
 # Handy-Tastatur: Sonderzeichen (é, €, Emoji) in jedes Programm tippen
 try_install wtype
 # Internetradio: mpv spielt die Sender im Hintergrund ab

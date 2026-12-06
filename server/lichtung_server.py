@@ -453,18 +453,19 @@ def is_kino_window(win):
 def overlay_plan(win, nav, playing, playing_at, last_input, now=None):
     """Zurück-Knopf über dem Bild (system/lichtung-overlay.py, gezeichnet von sway –
     geht also auch, wenn Brave die Erweiterung nicht lädt). Reine Logik, testbar.
-    Sichtbar nur im Kinofenster (YouTube & Co. ohne Adressleiste):
-      - im echten Vollbild eines Videos: nie
-      - während ein Video läuft: nur kurz nach einer Eingabe (Taste, Maus, Handy)
-      - sonst (Übersicht, Suche, Pause): immer"""
+    Rückgabe: "hidden" | "compact" | "full"
+      hidden  → nicht im Kinofenster, oder Video läuft/Vollbild ohne frische Eingabe
+      compact → Video läuft oder Vollbild: nach einer Eingabe 3 s lang nur zwei kleine,
+                durchsichtige Symbole (‹ und ⌂), ohne Text – stört das Bild nicht
+      full    → Übersicht, Suche, Pause: „‹ Zurück · ⌂ Startseite“ mit Text"""
     now = now or time.time()
     if not is_kino_window(win):
-        return False
-    if nav and now - nav.get("t", 0) < 30 and nav.get("fullscreen"):
-        return False
-    if playing and now - (playing_at or 0) < 90:
-        return now - (last_input or 0) < 5
-    return True
+        return "hidden"
+    fullscreen = bool(nav and now - nav.get("t", 0) < 30 and nav.get("fullscreen"))
+    video = fullscreen or bool(playing and now - (playing_at or 0) < 90)
+    if video:
+        return "compact" if now - (last_input or 0) < 3 else "hidden"
+    return "full"
 
 
 def ensure_overlay():
@@ -1231,8 +1232,8 @@ class Handler(BaseHTTPRequestHandler):
             # Für den Zurück-Knopf über dem Bild (lichtung-overlay.py): fragt etwa jede Sekunde
             STATE["overlayAt"] = time.time()
             win = _focused_window()
-            show = overlay_plan(win, STATE.get("braveNav"), STATE.get("playing"), STATE.get("playingAt"), STATE.get("lastInput"))
-            return self.send_json({"show": show})
+            mode = overlay_plan(win, STATE.get("braveNav"), STATE.get("playing"), STATE.get("playingAt"), STATE.get("lastInput"))
+            return self.send_json({"show": mode != "hidden", "mode": mode})
         if path == "/api/browser/status":
             return self.send_json({"available": BRAVE.available, "running": bool(BRAVE.running_dirs()), "sway": SWAY.available, "hello": SWAY.hello})
         if path == "/api/recent":

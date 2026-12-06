@@ -35,6 +35,9 @@ chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
   if (info.status === 'loading' && tab.url) applyZoom(tabId, tab.url);
 });
 
+const playingBy = new Map();   // "Tab:Rahmen" → { p: spielt?, t: Zeit der Meldung }
+chrome.tabs.onRemoved.addListener((id) => { for (const k of playingBy.keys()) if (k.startsWith(id + ':')) playingBy.delete(k); });
+
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   const post = (path, body) => fetch(BASE + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     .then((r) => r.json()).catch(() => ({}));
@@ -42,7 +45,18 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     switch (msg.type) {
       case 'config': return reply(await config());
       case 'progress': return reply(await post('/api/continue', msg.data));
-      case 'activity': return reply(await post('/api/activity', msg.data));
+      case 'activity': {
+        // Alle Tabs und Rahmen zusammenfassen: Ein Hintergrund-Tab ohne Video darf das
+        // laufende Video nicht "überstimmen" (früher galt einfach die letzte Meldung).
+        const key = (sender.tab ? sender.tab.id : 'x') + ':' + (sender.frameId || 0);
+        playingBy.set(key, { p: !!(msg.data && msg.data.playing), t: Date.now() });
+        let any = false;
+        for (const [k, v] of playingBy) {
+          if (Date.now() - v.t > 45000) playingBy.delete(k);
+          else if (v.p) any = true;
+        }
+        return reply(await post('/api/activity', Object.assign({}, msg.data, { playing: any })));
+      }
       case 'mini': return reply(await post('/api/mini', msg.data));
       case 'home': return reply(await post('/api/home', {}));
       case 'nav': return reply(await post('/api/brave/nav', msg.data));

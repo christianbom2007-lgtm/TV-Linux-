@@ -9,8 +9,18 @@
  */
 (() => {
   'use strict';
-  if (window.top !== window) return;
   const send = (m) => new Promise((res) => { try { chrome.runtime.sendMessage(m, (r) => { void chrome.runtime.lastError; res(r || {}); }); } catch (_) { res({}); } });
+  if (window.top !== window) {
+    // Eingebetteter Player (z. B. arte, ZDF, Vimeo im iframe): nur melden, ob hier ein Video läuft.
+    // Früher lief das Skript in Rahmen gar nicht – solche Videos galten als "läuft nicht".
+    let last = null;
+    setInterval(() => {
+      const p = Array.from(document.querySelectorAll('video')).some((v) => !v.paused && !v.ended && v.readyState > 2 && !v.muted && v.volume > 0
+        && v.getBoundingClientRect().width * v.getBoundingClientRect().height > 40000);
+      if (p !== last || p) { send({ type: 'activity', data: { playing: p, source: 'brave' } }); last = p; }
+    }, 3000);
+    return;
+  }
   let cfg = {};
   send({ type: 'config' }).then((c) => { cfg = c || {}; youtube(); });
 
@@ -216,10 +226,15 @@
       button:hover,button:focus-visible{background:rgba(239,233,223,.92);color:#0b0d0c}
       svg{width:2.6vh;height:2.6vh;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
       .h{align-self:center;color:rgba(239,233,223,.6);font:1.5vh system-ui,sans-serif;text-shadow:0 1px 4px #000;margin-left:.6vh}
+      /* beim laufenden Video: nur kleine, durchsichtige Symbole – über der Spul-Leiste des Players */
+      .b.c{bottom:11vh;gap:.8vh}
+      .b.c button{padding:1.1vh;background:rgba(10,12,11,.42);border-color:rgba(239,233,223,.12);box-shadow:none;color:rgba(239,233,223,.9)}
+      .b.c button:hover,.b.c button:focus-visible{background:rgba(239,233,223,.92);color:#0b0d0c}
+      .b.c .t,.b.c .h{display:none}
     </style><div class="b">
-      <button class="back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>Zurück</button>
-      <button class="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Start</button>
-      <button class="mini"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1" fill="currentColor"/></svg>Mini-Fenster</button>
+      <button class="back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg><span class="t">Zurück</span></button>
+      <button class="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span class="t">Start</span></button>
+      <button class="mini"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1" fill="currentColor"/></svg><span class="t">Mini-Fenster</span></button>
       <span class="h">Zurück halten = Mini-Fenster · Win+Rücktaste = Zurück</span></div>`;
     const b = r.querySelector('.b');
     r.querySelector('.back').onclick = goBack;
@@ -237,6 +252,7 @@
       r.querySelector('.home').style.display = own ? '' : 'none';
       r.querySelector('.mini').style.display = mini ? '' : 'none';
       r.querySelector('.h').style.display = mini ? '' : 'none';
+      b.classList.toggle('c', !!(mainVideo() && playing()));
       return own || mini;
     };
     return {
@@ -244,8 +260,9 @@
         if (!(isYT || appWindow) || document.fullscreenElement) return;
         if (!place()) { b.classList.remove('s'); return; }
         b.classList.add('s');
-        until = Date.now() + 3500;
-        clearTimeout(t); t = setTimeout(() => { if (!sticky()) b.classList.remove('s'); }, 3500);
+        const ms = b.classList.contains('c') ? 2500 : 3500;   // beim Video schneller wieder weg
+        until = Date.now() + ms;
+        clearTimeout(t); t = setTimeout(() => { if (!sticky()) b.classList.remove('s'); }, ms);
       },
       auto() {
         if (!(isYT || appWindow)) return;

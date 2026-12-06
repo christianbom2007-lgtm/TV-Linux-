@@ -169,7 +169,7 @@ Nach dem Lichtung-Bootbildschirm erscheint ein Assistent mit 9 Schritten: **Desi
 | ← ↑ → ↓ / Enter | bewegen / öffnen |
 | Enter **lang**, ☰, **M**, Rechtsklick | Optionen zur Kachel |
 | Esc / Zurück / Rücktaste | zurück |
-| **Zurück-Taste der Fernbedienung**, **Windows + Rücktaste**, Maus-Seitentaste | **überall** eine Seite zurück – auch im YouTube-Kinofenster ohne Adressleiste; auf der ersten Seite → Startseite. Im Kinofenster steht **oben links ein Knopf *‹ Zurück · ⌂ Startseite*** – gezeichnet von sway über dem Bild, geht also auch, wenn Brave die Erweiterung nicht lädt. Während ein Video läuft, erscheint er nach jeder Taste/Mausbewegung für ein paar Sekunden |
+| **Zurück-Taste der Fernbedienung**, **Windows + Rücktaste**, Maus-Seitentaste | **überall** eine Seite zurück – auch im YouTube-Kinofenster ohne Adressleiste; auf der ersten Seite → Startseite. Im Kinofenster steht **oben links ein Knopf *‹ Zurück · ⌂ Startseite*** – gezeichnet von sway über dem Bild, geht also auch, wenn Brave die Erweiterung nicht lädt. Während ein Video läuft oder im Vollbild erscheinen nach einer Taste/Mausbewegung nur kurz zwei kleine, durchsichtige Symbole (‹ ⌂) ohne Text |
 | **Windows-Taste**, F1, Home | **von überall** zur Startseite – Brave & Programme laufen weiter |
 | Windows + Tab | zwischen Startseite, Brave und Programmen wechseln |
 | Windows + Q · Taste Q | Schnellmenü (Lautstärke, Tonausgang, Abendmodus, Bildschirm aus, Schlaf-Timer) |
@@ -272,6 +272,9 @@ Einschalten → GRUB (Lichtung-Design, versteckt) → Plymouth-Bootanimation
 python3 tests/test_server.py      # 64 Tests: API, Profile, Kacheln, Tasten, Zurück-Logik, Handy-Text, Sicherung, Rekorder …
 python3 tests/ui_test.py          # 66 Oberflächen-Tests (Playwright + Chrome, Dienst auf :8770)
 python3 tests/ui_test_v2.py       # 35 Tests für Version 2 (Design-Welten, Musikbox, Ambiente …)
+python3 tests/contrast_test.py    # Lesbarkeit: Kontrast von Knöpfen & Texten in allen 19 Designs
+python3 tests/extension_test.py   # Brave-Erweiterung in Chrome: Video-Erkennung, iframes, Zurück-Leiste
+python3 tests/overlay_test.py     # Zurück-Knopf über dem Bild unter echtem sway (headless), mit Bildprüfung
 ```
 
 Schriften: Fraunces und JetBrains Mono (SIL OFL). hls.js (Apache-2.0), qrcode-generator (MIT), Wetter: Open-Meteo.

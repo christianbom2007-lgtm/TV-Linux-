@@ -153,15 +153,18 @@ input, textarea, select { font: inherit; color: var(--ink); }
 .s-nav h2 { font-family: var(--serif); font-style: italic; font-weight: 300; font-size: calc(5 * var(--u)); margin: 0 0 calc(3 * var(--u)) calc(1.5 * var(--u)); }
 .s-nav button { text-align: left; padding: calc(1.3 * var(--u)) calc(1.6 * var(--u)); border-radius: calc(1 * var(--u)); color: var(--ink-2); font-size: calc(1.7 * var(--u)); display: flex; gap: calc(1.4 * var(--u)); }
 .s-nav button .n { color: var(--ink-3); }
-.s-nav button.sel { color: var(--ink); background: rgba(255,255,255,.06); }
+.s-nav button.sel { color: var(--ink); background: rgba(255,255,255,.07); box-shadow: inset calc(.35 * var(--u)) 0 0 var(--accent); }
 .s-nav button.focused { background: var(--accent); color: #0b0d0c; }
 .s-nav button.focused .n { color: rgba(0,0,0,.5); }
 .s-body { padding: calc(6 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u)) calc(5 * var(--u)); overflow-y: auto; scrollbar-width: none; scroll-padding: calc(8 * var(--u)); }
 .s-body h3 { font-family: var(--serif); font-weight: 400; font-size: calc(3.6 * var(--u)); margin-bottom: calc(.6 * var(--u)); }
 .s-body .lead { color: var(--ink-3); font-size: calc(1.5 * var(--u)); line-height: 1.6; margin-bottom: calc(3 * var(--u)); max-width: 80ch; }
 
-.field { display: grid; grid-template-columns: calc(26 * var(--u)) 1fr; align-items: center; gap: calc(2 * var(--u)); padding: calc(1.2 * var(--u)) 0; border-bottom: 1px solid var(--line); }
-.field > label { color: var(--ink-2); font-size: calc(1.5 * var(--u)); }
+.field { display: grid; grid-template-columns: calc(26 * var(--u)) 1fr; align-items: start; gap: calc(2 * var(--u)); padding: calc(1.2 * var(--u)) 0; border-bottom: 1px solid var(--line); }
+.field > label { color: var(--ink-2); font-size: calc(1.5 * var(--u)); padding-top: calc(.9 * var(--u)); }
+/* Beschriftung oben bündig: bei langen Blöcken (Design-Pakete, Systeminfo …) stand sie sonst
+   irgendwo in der Mitte. Kurze Bedienelemente bleiben mittig neben der Beschriftung. */
+.field > :last-child { align-self: center; }
 .field > label small { display: block; color: var(--ink-3); font-size: calc(1.2 * var(--u)); margin-top: calc(.3 * var(--u)); }
 .inp { width: 100%; background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: calc(.8 * var(--u)); padding: calc(1.1 * var(--u)) calc(1.4 * var(--u)); font-size: calc(1.6 * var(--u)); outline: none; }
 textarea.inp { min-height: calc(9 * var(--u)); resize: none; }
@@ -363,10 +366,11 @@ body.theme-neon .greet { text-shadow: 0 0 18px rgba(124,243,255,.35); }
 
 /* Vorschau-Karten der Designarten */
 .theme-choices { display: flex; gap: calc(1.4 * var(--u)); flex-wrap: wrap; }
-.theme-choice { width: calc(19 * var(--u)); height: calc(11.5 * var(--u)); border-radius: calc(1.2 * var(--u)); position: relative; overflow: hidden; text-align: left; padding: calc(1.2 * var(--u)); outline: 2px solid transparent; outline-offset: 3px; }
-.theme-choice b { display: block; font-size: calc(2.1 * var(--u)); }
-.theme-choice span { font-size: calc(1.1 * var(--u)); opacity: .7; }
-.theme-choice i { position: absolute; left: calc(1.2 * var(--u)); right: calc(1.2 * var(--u)); bottom: calc(1.2 * var(--u)); height: calc(3 * var(--u)); display: flex; gap: 6%; }
+.theme-choice { width: calc(19 * var(--u)); height: calc(12.5 * var(--u)); border-radius: calc(1.2 * var(--u)); position: relative; overflow: hidden; text-align: left; padding: calc(1.2 * var(--u)); outline: 2px solid transparent; outline-offset: 3px; display: flex; flex-direction: column; justify-content: flex-start; }
+.theme-choice b { display: block; font-size: calc(2.1 * var(--u)); line-height: 1.15; }
+/* Untertitel oben unter dem Namen – lag vorher mittig und wurde von den Farbfeldern verdeckt */
+.theme-choice span { display: block; font-size: calc(1.15 * var(--u)); opacity: .75; margin-top: calc(.3 * var(--u)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.theme-choice i { position: absolute; left: calc(1.2 * var(--u)); right: calc(1.2 * var(--u)); bottom: calc(1.2 * var(--u)); height: calc(2.6 * var(--u)); display: flex; gap: 6%; }
 .theme-choice i em { flex: 1; border-radius: 5px; }
 .theme-choice.sel { outline-color: var(--ink-2); }
 .theme-choice.focused { outline-color: var(--accent); transform: scale(1.05); }
@@ -690,6 +694,10 @@ body.theme-klar .focused.tile.has-logo .art .logo { transform: translate(-50%, -
 /* Knöpfe & Leisten: flach, Fokus = hell */
 body.theme-klar :is(.btn, .icon-btn, .qbtn, .chip, .quickbar button, .menu-list button, .s-nav button, .search) { background: #1d1e20; border-color: transparent; box-shadow: none; backdrop-filter: none; }
 body.theme-klar :is(.focused.btn, .focused.icon-btn, .qbtn.focused, .quickbar .focused, .menu-list button.focused, .s-nav button.focused) { background: #ececec; color: #111; border-color: #ececec; box-shadow: none; }
+/* gewählte Option (z. B. „1080p“): hell mit dunkler Schrift – die Regel oben machte sie dunkel auf dunkel */
+body.theme-klar .btn.primary:not(.focused) { background: #3a3b3f; color: #f2f2f2; border-color: #8a8b8f; }
+/* aktueller Einstellungs-Bereich bleibt sichtbar markiert, auch wenn der Fokus rechts im Inhalt ist */
+body.theme-klar .s-nav button.sel:not(.focused) { background: #2a2b2e; color: var(--ink); box-shadow: inset calc(.35 * var(--u)) 0 0 #ececec; }
 body.theme-klar .modal { background: #18191b; border: 1px solid var(--line); box-shadow: 0 calc(2 * var(--u)) calc(6 * var(--u)) rgba(0,0,0,.5); backdrop-filter: none; }
 body.theme-klar :is(.modal h3, .s-nav h2, .setup-card h2, #profiles h2) { font-family: var(--sans); font-style: normal; font-weight: 600; }
 body.theme-klar .cw .progress i { background: #ececec; }

@@ -22,6 +22,11 @@ python3 tests/test_server.py                      # Dienst/API (läuft auch in d
 LICHTUNG_DATA=/tmp/lichtung-test python3 server/lichtung_server.py &
 python3 tests/ui_test.py                          # Chrome unter /usr/bin/google-chrome, pip install playwright
 python3 tests/ui_test_v2.py                       # nach ui_test.py (braucht die erledigte Einrichtung)
+python3 tests/contrast_test.py                    # Lesbarkeit in allen Designs (Dienst muss laufen)
+python3 tests/extension_test.py                   # Brave-Erweiterung in Chrome (ohne Internet)
+python3 tests/overlay_test.py                     # Zurück-Knopf unter headless sway
+#   braucht: apt-get install sway grim python3-gi python3-gi-cairo gir1.2-gtklayershell-0.1
+#   (GTK-Python-Module gehören zu /usr/bin/python3.12 – der Test findet es selbst)
 ```
 
 In der Cloud-Umgebung schlagen in `ui_test.py` 4 Tests immer fehl, weil es dort kein Ton-Gerät
@@ -32,5 +37,7 @@ und kein Internet-Video gibt: „Ton-Ausgänge werden gelistet“, „Player spi
 ## Sonstiges
 
 - Antworten und Texte auf Deutsch, für Laien verständlich.
+- Bildschirmfotos der Tests (/tmp/shots) auch wirklich ANSEHEN – grüne Tests allein haben schon
+  leere Symbole übersehen.
 - Brave-Erweiterung: bei Änderungen die Version in `brave-extension/manifest.json` erhöhen
   (sie lädt sich dann auf dem Fernseher selbst neu).
